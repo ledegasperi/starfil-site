@@ -13,7 +13,9 @@
     "fixture": "tsx scripts/make-fixture.mts",
     "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "user": "tsx scripts/create-user.mts"
+    "user": "tsx scripts/create-user.mts",
+    "images": "tsx scripts/sync-images.mts",
+    "fixture:images": "tsx scripts/make-sample-images.mts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -23,6 +25,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

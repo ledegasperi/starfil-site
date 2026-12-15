@@ -65,9 +65,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
       </nav>
 
       <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-paper text-sm text-muted">
-          {images.length ? `${images.length} foto(s)` : "Foto em breve"}
-        </div>
+        <Gallery images={images} code={product.code} />
         <div className="flex flex-col gap-4">
           <span className="text-sm font-semibold uppercase tracking-wider text-brand-dark">
             {product.position ? POSITIONS[product.position] : "Filtro"}
@@ -156,6 +154,53 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+function Gallery({ images, code }: { images: Data["images"]; code: string }) {
+  const photos = images.filter((i) => i.kind === "foto");
+  const drawing = images.find((i) => i.kind === "desenho");
+  if (!photos.length && !drawing) {
+    return (
+      <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-paper text-sm text-muted">Foto em breve</div>
+    );
+  }
+  const main = photos[0] ?? drawing!;
+  const rest = [...photos.slice(1), ...(drawing && main !== drawing ? [drawing] : [])];
+  return (
+    <div className="flex flex-col gap-3">
+      <a href={`/img/${main.hash}-zoom.webp`} className="block overflow-hidden rounded-xl border border-line bg-white">
+        {/* eslint-disable-next-line @next/next/no-img-element -- já otimizada no servidor */}
+        <img
+          src={`/img/${main.hash}-card.webp`}
+          srcSet={`/img/${main.hash}-card.webp 640w, /img/${main.hash}-zoom.webp 1400w`}
+          sizes="(min-width: 768px) 45vw, 100vw"
+          width={640}
+          height={480}
+          alt={`Filtro Starfil ${code}`}
+          className="aspect-[4/3] w-full object-contain"
+        />
+      </a>
+      {rest.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {rest.map((img) => (
+            <li key={img.id}>
+              <a href={`/img/${img.hash}-zoom.webp`} className="block overflow-hidden rounded-lg border border-line bg-white">
+                {/* eslint-disable-next-line @next/next/no-img-element -- já otimizada no servidor */}
+                <img
+                  src={`/img/${img.hash}-thumb.webp`}
+                  width={96}
+                  height={72}
+                  loading="lazy"
+                  alt={img.kind === "desenho" ? `Desenho técnico do filtro ${code}` : `Filtro Starfil ${code}, foto ${img.sort}`}
+                  className="h-[72px] w-24 object-contain"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/admin">) 
         <nav aria-label="Admin" className="flex flex-wrap gap-5 text-[15px] font-medium">
           <Link href="/admin">Painel</Link>
           <Link href="/admin/importar">Importar planilha</Link>
+          <Link href="/admin/imagens">Imagens</Link>
           <Link href="/admin/importacoes">Histórico</Link>
         </nav>
         <form action={sair} className="ml-auto flex items-center gap-3 text-sm text-muted">

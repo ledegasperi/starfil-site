@@ -27,7 +27,8 @@ npm run dev
 | `src/lib/import/legacy.ts` | Leitura da planilha do site atual (abas AUTO, CAMINHÃO, TRATOR, COLHEITADEIRA, ONIBUS) |
 | `src/lib/import/apply.ts` | Gravação da importação numa transação |
 | `src/lib/catalog.ts` | Consultas do site: busca por código, produto, cascata de veículo |
-| `src/app/` | Páginas: home, `/busca`, `/produto/[slug]`, `/veiculos`, `/catalogo/[tipo]` |
+| `src/app/` | Páginas: home, `/busca`, `/produto/[slug]`, `/veiculos`, `/catalogo/[tipo]` e `/admin` |
+| `src/lib/images/` | Leitura da pasta do FTP e geração de WebP (thumb, card, zoom) |
 
 ## Planilha atual: o que o importador trata
 
@@ -35,3 +36,18 @@ npm run dev
 - O primeiro `COMBUSTÍVEL` é o tipo de combustível; o segundo é o filtro.
 - Aba TRATOR sem coluna MONTADORA: linhas que começam com uma montadora conhecida são lidas no formato da aba COLHEITADEIRA; as demais vão para "Não informada" com aviso.
 - Grafias de montadora unificadas (`GENERAL MOTORS` → Chevrolet, `MERCEDES BENZ` → Mercedes-Benz).
+
+## Admin
+
+```bash
+npm run user -- email@starfil.com.br "Nome" senha-forte admin   # cria um usuário
+```
+
+Em `/admin`: importar planilha (com conferência antes de gravar), histórico de importações e imagens.
+
+## Imagens do FTP
+
+`npm run images` lê `IMAGES_SOURCE_DIR`, liga cada arquivo ao produto pelo nome
+(`FPL2204.jpg`, `FPL2204_2.jpg`, `FPL2204_desenho.jpg`) e gera WebP em
+`IMAGES_OUTPUT_DIR`. No servidor, agendar no cron a cada 5 minutos. Para testar:
+`npm run fixture:images && npm run images`.
