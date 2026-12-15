@@ -1,0 +1,149 @@
+import { inArray, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  applications,
+  imports,
+  manufacturerAliases,
+  manufacturers,
+  products,
+  vehicles,
+} from "@/db/schema";
+import { normalizeCode, productSlug, slugify } from "@/lib/codes";
+import type { Position } from "@/lib/labels";
+import type { LegacyResult } from "./legacy";
+
+const CHUNK = 1000;
+
+function chunks<T>(arr: T[], size = CHUNK): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+export type ApplyOptions = { fileName: string; userId?: number | null };
+
+/**
+ * Grava a planilha de aplicações no banco, numa transação só: ou entra tudo
+ * ou nada. Veículos e aplicações são substituídos por completo (a planilha
+ * legada é sempre o catálogo inteiro); produtos são criados ou mantidos, e
+ * os que ainda não tinham posição recebem a mais frequente na planilha.
+ */
+export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions) {
+  return db.transaction(async (tx) => {
+    const [imp] = await tx
+      .insert(imports)
+      .values({
+        fileName: opts.fileName,
+        kind: "legado",
+        mode: "replace",
+        userId: opts.userId ?? null,
+        stats: parsed.stats,
+        warnings: parsed.issues,
+      })
+      .returning({ id: imports.id });
+
+    // 1. Montadoras (respeitando apelidos cadastrados no admin)
+    const aliasRows = await tx
+      .select({ alias: manufacturerAliases.alias, id: manufacturerAliases.manufacturerId })
+      .from(manufacturerAliases);
+    const aliasMap = new Map(aliasRows.map((a) => [slugify(a.alias), a.id]));
+    const names = [...new Set(parsed.vehicles.map((v) => v.manufacturer))];
+    const mfrIdBySlug = new Map<string, number>();
+    for (const part of chunks(names.filter((n) => !aliasMap.has(slugify(n))))) {
+      if (!part.length) continue;
+      await tx
+        .insert(manufacturers)
+        .values(part.map((name) => ({ name, slug: slugify(name) })))
+        .onConflictDoNothing();
+    }
+    for (const m of await tx.select().from(manufacturers)) mfrIdBySlug.set(m.slug, m.id);
+    const mfrId = (name: string) => aliasMap.get(slugify(name)) ?? mfrIdBySlug.get(slugify(name))!;
+
+    // 2. Produtos: posição mais frequente de cada código
+    const posCount = new Map<string, { code: string; counts: Map<Position, number> }>();
+    for (const v of parsed.vehicles) {
+      for (const f of v.filters) {
+        const norm = normalizeCode(f.code);
+        const e = posCount.get(norm) ?? { code: f.code, counts: new Map() };
+        e.counts.set(f.position, (e.counts.get(f.position) ?? 0) + 1);
+        posCount.set(norm, e);
+      }
+    }
+    const productValues = [...posCount.entries()].map(([norm, e]) => ({
+      code: e.code,
+      codeNorm: norm,
+      slug: productSlug(e.code),
+      position: [...e.counts.entries()].sort((a, b) => b[1] - a[1])[0][0],
+      importId: imp.id,
+    }));
+    for (const part of chunks(productValues)) {
+      await tx
+        .insert(products)
+        .values(part)
+        .onConflictDoUpdate({
+          target: products.codeNorm,
+          set: {
+            position: sql`coalesce(${products.position}, excluded.position)`,
+            updatedAt: sql`now()`,
+          },
+        });
+    }
+    const productId = new Map<string, number>();
+    for (const part of chunks([...posCount.keys()])) {
+      const rows = await tx
+        .select({ id: products.id, codeNorm: products.codeNorm })
+        .from(products)
+        .where(inArray(products.codeNorm, part));
+      rows.forEach((r) => productId.set(r.codeNorm, r.id));
+    }
+
+    // 3. Substitui veículos e aplicações
+    await tx.delete(applications);
+    await tx.delete(vehicles);
+
+    let applicationCount = 0;
+    for (const part of chunks(parsed.vehicles)) {
+      const inserted = await tx
+        .insert(vehicles)
+        .values(
+          part.map((v) => ({
+            segment: v.segment,
+            manufacturerId: mfrId(v.manufacturer),
+            model: v.model,
+            modelSlug: slugify(v.model),
+            engine: v.engine,
+            version: v.version,
+            fuel: v.fuel,
+            yearFrom: v.yearFrom,
+            monthFrom: v.monthFrom,
+            yearTo: v.yearTo,
+            monthTo: v.monthTo,
+            cabinFilterLocation: v.cabinFilterLocation,
+            importId: imp.id,
+            sourceRow: v.row,
+          })),
+        )
+        .returning({ id: vehicles.id });
+      const appValues = part.flatMap((v, i) =>
+        v.filters.map((f) => ({
+          vehicleId: inserted[i].id,
+          productId: productId.get(normalizeCode(f.code))!,
+          position: f.position,
+        })),
+      );
+      for (const ap of chunks(appValues)) {
+        if (!ap.length) continue;
+        const r = await tx.insert(applications).values(ap).onConflictDoNothing().returning({ id: applications.id });
+        applicationCount += r.length;
+      }
+    }
+
+    return {
+      importId: imp.id,
+      products: productValues.length,
+      vehicles: parsed.vehicles.length,
+      applications: applicationCount,
+      manufacturers: names.length,
+    };
+  });
+}
