@@ -51,3 +51,9 @@ Em `/admin`: importar planilha (com conferência antes de gravar), histórico de
 (`FPL2204.jpg`, `FPL2204_2.jpg`, `FPL2204_desenho.jpg`) e gera WebP em
 `IMAGES_OUTPUT_DIR`. No servidor, agendar no cron a cada 5 minutos. Para testar:
 `npm run fixture:images && npm run images`.
+
+## Homologação na Vercel
+
+- O script `vercel-build` aplica as migrações (`scripts/setup-db.mts`) antes do `next build`.
+- Variáveis: `DATABASE_URL` (vem da integração Neon), `AUTH_SECRET`, `ADMIN_EMAIL` e `ADMIN_PASSWORD` (cria o primeiro administrador no deploy).
+- As fotos do FTP não funcionam na Vercel (sem disco permanente); ficam para o servidor definitivo.

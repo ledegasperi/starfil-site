@@ -15,6 +15,13 @@
       "when": 1797353169629,
       "tag": "0001_catalogo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797375675543,
+      "tag": "0002_pending_uploads",
+      "breakpoints": true
     }
   ]
 }

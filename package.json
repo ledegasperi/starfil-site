@@ -12,10 +12,12 @@
     "import": "tsx scripts/import.mts",
     "fixture": "tsx scripts/make-fixture.mts",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "user": "tsx scripts/create-user.mts",
     "images": "tsx scripts/sync-images.mts",
-    "fixture:images": "tsx scripts/make-sample-images.mts"
+    "fixture:images": "tsx scripts/make-sample-images.mts",
+    "db:setup": "tsx scripts/setup-db.mts",
+    "vercel-build": "tsx scripts/setup-db.mts && next build"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

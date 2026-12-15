@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -223,3 +224,13 @@ export const users = pgTable(
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
 );
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** Planilha enviada no admin, guardada até o usuário confirmar ou cancelar a importação. */
+export const pendingUploads = pgTable("pending_uploads", {
+  token: text("token").primaryKey(),
+  fileName: text("file_name").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

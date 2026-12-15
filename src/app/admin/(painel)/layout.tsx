@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { endSession, requireUser } from "@/lib/auth";
 
 export const metadata = { robots: { index: false } };
+export const dynamic = "force-dynamic";
 
 async function sair() {
   "use server";
