@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   partialPrefetching: false,
   output: "standalone",
+  experimental: { serverActions: { bodySizeLimit: "30mb" } },
   turbopack: {
     rules: {
       "*.css": {

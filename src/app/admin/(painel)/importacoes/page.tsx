@@ -1,0 +1,45 @@
+import { desc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { imports, users } from "@/db/schema";
+
+export default async function ImportacoesPage({ searchParams }: PageProps<"/admin/importacoes">) {
+  const ok = (await searchParams).ok;
+  const rows = await db
+    .select({ imp: imports, user: users.name })
+    .from(imports)
+    .leftJoin(users, eq(users.id, imports.userId))
+    .orderBy(desc(imports.createdAt))
+    .limit(50);
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className="font-display text-2xl font-bold">Histórico de importações</h1>
+      {ok && <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">Importação gravada.</p>}
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full text-left text-[15px]">
+          <thead className="bg-paper text-sm text-muted">
+            <tr>
+              <th className="px-4 py-2">Quando</th>
+              <th className="px-4 py-2">Arquivo</th>
+              <th className="px-4 py-2">Quem</th>
+              <th className="px-4 py-2">Veículos</th>
+              <th className="px-4 py-2">Aplicações</th>
+              <th className="px-4 py-2">Avisos</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ imp, user }) => (
+              <tr key={imp.id} className="border-t border-line">
+                <td className="px-4 py-2">{imp.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
+                <td className="px-4 py-2">{imp.fileName}</td>
+                <td className="px-4 py-2">{user ?? "linha de comando"}</td>
+                <td className="px-4 py-2">{imp.stats.vehicles ?? "–"}</td>
+                <td className="px-4 py-2">{imp.stats.applications ?? "–"}</td>
+                <td className="px-4 py-2">{imp.warnings.length}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

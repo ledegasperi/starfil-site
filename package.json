@@ -12,7 +12,8 @@
     "import": "tsx scripts/import.mts",
     "fixture": "tsx scripts/make-fixture.mts",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "user": "tsx scripts/create-user.mts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
