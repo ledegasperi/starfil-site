@@ -17,7 +17,8 @@
     "images": "tsx scripts/sync-images.mts",
     "fixture:images": "tsx scripts/make-sample-images.mts",
     "db:setup": "tsx scripts/setup-db.mts",
-    "vercel-build": "tsx scripts/setup-db.mts && next build"
+    "vercel-build": "tsx scripts/setup-db.mts && next build",
+    "template": "tsx scripts/make-template.mts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
