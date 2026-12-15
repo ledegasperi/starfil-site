@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Site e catálogo Starfil
 
-## Getting Started
+Catálogo de filtros com busca por código, equivalência e veículo, e área admin
+com importação de planilhas e imagens pelo FTP.
 
-First, run the development server:
+Stack: Next.js 16 (App Router), PostgreSQL 16 com `pg_trgm` e `unaccent`,
+Drizzle ORM, Tailwind CSS 4, ExcelJS.
+
+## Rodar localmente
 
 ```bash
+cp .env.example .env          # ajuste DATABASE_URL
+npm install
+npm run db:migrate            # cria extensões e tabelas
+npm run fixture               # gera fixtures/amostra-legado.xlsx (amostra da planilha pública)
+npm run import -- fixtures/amostra-legado.xlsx
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run import -- planilha.xlsx --dry-run` só valida e mostra o resumo, sem gravar.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Estrutura
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Caminho | O que é |
+|---|---|
+| `src/db/schema.ts` | Modelo de dados: produtos, especificações, equivalências, montadoras, veículos, aplicações, imagens, importações, usuários |
+| `src/lib/import/legacy.ts` | Leitura da planilha do site atual (abas AUTO, CAMINHÃO, TRATOR, COLHEITADEIRA, ONIBUS) |
+| `src/lib/import/apply.ts` | Gravação da importação numa transação |
+| `src/lib/catalog.ts` | Consultas do site: busca por código, produto, cascata de veículo |
+| `src/app/` | Páginas: home, `/busca`, `/produto/[slug]`, `/veiculos`, `/catalogo/[tipo]` |
 
-## Learn More
+## Planilha atual: o que o importador trata
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Anos como data do Excel, ano com 4 ou 2 dígitos, `77>`, `01/00`, `>` e `-`.
+- O primeiro `COMBUSTÍVEL` é o tipo de combustível; o segundo é o filtro.
+- Aba TRATOR sem coluna MONTADORA: linhas que começam com uma montadora conhecida são lidas no formato da aba COLHEITADEIRA; as demais vão para "Não informada" com aviso.
+- Grafias de montadora unificadas (`GENERAL MOTORS` → Chevrolet, `MERCEDES BENZ` → Mercedes-Benz).

@@ -1,0 +1,262 @@
+import "server-only";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import {
+  applications,
+  crossReferences,
+  manufacturers,
+  productImages,
+  productSpecs,
+  products,
+  vehicles,
+} from "@/db/schema";
+import { normalizeCode } from "@/lib/codes";
+import type { Position, Segment } from "@/lib/labels";
+
+export type CodeMatch = {
+  productId: number;
+  code: string;
+  slug: string;
+  position: Position | null;
+  status: string;
+  /** Código digitado que encontrou o produto (Starfil ou de outra marca). */
+  matchedCode: string;
+  matchedBrand: string | null; // null = código Starfil
+  exact: boolean;
+};
+
+/**
+ * Busca um código Starfil ou de outra marca. Ordem: igual, começa com,
+ * contém, parecido (pg_trgm, tolera erro de digitação).
+ */
+export async function searchCode(input: string, limit = 20): Promise<CodeMatch[]> {
+  const q = normalizeCode(input);
+  if (q.length < 2) return [];
+  const like = `%${q}%`;
+  const rows = await db.execute<{
+    product_id: number;
+    code: string;
+    slug: string;
+    position: Position | null;
+    status: string;
+    matched_code: string;
+    matched_brand: string | null;
+    rank: number;
+  }>(sql`
+    with hits as (
+      select p.id as product_id, p.code as matched_code, null::text as matched_brand, p.code_norm as norm
+      from ${products} p
+      where p.code_norm like ${like} or p.code_norm % ${q}
+      union all
+      select c.product_id, c.code, c.brand, c.code_norm
+      from ${crossReferences} c
+      where c.code_norm like ${like} or c.code_norm % ${q}
+    )
+    select distinct on (p.id)
+      p.id as product_id, p.code, p.slug, p.position, p.status,
+      h.matched_code, h.matched_brand,
+      case when h.norm = ${q} then 3
+           when h.norm like ${q + "%"} then 2
+           when h.norm like ${like} then 1
+           else 0 end + similarity(h.norm, ${q}) as rank
+    from hits h join ${products} p on p.id = h.product_id
+    order by p.id, rank desc
+  `);
+  return [...rows]
+    .sort((a, b) => b.rank - a.rank || a.code.localeCompare(b.code))
+    .slice(0, limit)
+    .map((r) => ({
+      productId: r.product_id,
+      code: r.code,
+      slug: r.slug,
+      position: r.position,
+      status: r.status,
+      matchedCode: r.matched_code,
+      matchedBrand: r.matched_brand,
+      exact: r.rank >= 3,
+    }));
+}
+
+export async function getProductBySlug(slug: string) {
+  const [product] = await db.select().from(products).where(eq(products.slug, slug)).limit(1);
+  if (!product) return null;
+  const [specs, refs, images, apps, replacement] = await Promise.all([
+    db.select().from(productSpecs).where(eq(productSpecs.productId, product.id)).orderBy(asc(productSpecs.sort)),
+    db
+      .select()
+      .from(crossReferences)
+      .where(eq(crossReferences.productId, product.id))
+      .orderBy(asc(crossReferences.isOriginal), asc(crossReferences.brand), asc(crossReferences.code)),
+    db.select().from(productImages).where(eq(productImages.productId, product.id)).orderBy(asc(productImages.sort)),
+    db
+      .select({
+        segment: vehicles.segment,
+        manufacturer: manufacturers.name,
+        manufacturerSlug: manufacturers.slug,
+        model: vehicles.model,
+        modelSlug: vehicles.modelSlug,
+        engine: vehicles.engine,
+        version: vehicles.version,
+        fuel: vehicles.fuel,
+        yearFrom: vehicles.yearFrom,
+        monthFrom: vehicles.monthFrom,
+        yearTo: vehicles.yearTo,
+        monthTo: vehicles.monthTo,
+        position: applications.position,
+      })
+      .from(applications)
+      .innerJoin(vehicles, eq(vehicles.id, applications.vehicleId))
+      .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+      .where(eq(applications.productId, product.id))
+      .orderBy(asc(manufacturers.name), asc(vehicles.model), asc(vehicles.yearFrom)),
+    product.replacedById
+      ? db.select({ code: products.code, slug: products.slug }).from(products).where(eq(products.id, product.replacedById))
+      : Promise.resolve([]),
+  ]);
+  return { product, specs, refs, images, applications: apps, replacement: replacement[0] ?? null };
+}
+
+export async function listProductSlugs() {
+  return db.select({ slug: products.slug, updatedAt: products.updatedAt }).from(products);
+}
+
+export async function listProductsByPosition(position: Position) {
+  return db
+    .select({
+      code: products.code,
+      slug: products.slug,
+      status: products.status,
+      vehicles: sql<number>`(select count(*)::int from ${applications} a where a.product_id = ${products.id})`,
+    })
+    .from(products)
+    .where(eq(products.position, position))
+    .orderBy(asc(products.codeNorm));
+}
+
+// ---------- Busca por veículo (cascata) ----------
+
+export type VehicleFilter = {
+  segment?: Segment;
+  manufacturer?: string; // slug
+  model?: string; // slug
+  year?: number;
+  engine?: string;
+};
+
+function vehicleWhere(f: VehicleFilter) {
+  const conds = [];
+  if (f.segment) conds.push(eq(vehicles.segment, f.segment));
+  if (f.manufacturer) conds.push(eq(manufacturers.slug, f.manufacturer));
+  if (f.model) conds.push(eq(vehicles.modelSlug, f.model));
+  if (f.year)
+    conds.push(
+      sql`(${vehicles.yearFrom} is null or ${vehicles.yearFrom} <= ${f.year}) and (${vehicles.yearTo} is null or ${vehicles.yearTo} >= ${f.year})`,
+    );
+  if (f.engine) conds.push(eq(vehicles.engine, f.engine));
+  return conds.length ? and(...conds) : undefined;
+}
+
+/** Opções de cada lista da cascata, só com o que tem filtro cadastrado. */
+export async function vehicleOptions(f: VehicleFilter) {
+  const mfrs = await db
+    .selectDistinct({ value: manufacturers.slug, label: manufacturers.name })
+    .from(vehicles)
+    .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+    .where(vehicleWhere({ segment: f.segment }))
+    .orderBy(asc(manufacturers.name));
+
+  const models = f.manufacturer
+    ? await db
+        .selectDistinct({ value: vehicles.modelSlug, label: vehicles.model })
+        .from(vehicles)
+        .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+        .where(vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer }))
+        .orderBy(asc(vehicles.model))
+    : [];
+
+  let years: number[] = [];
+  let engines: string[] = [];
+  if (f.manufacturer && f.model) {
+    const scope = vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer, model: f.model });
+    const ranges = await db
+      .select({ from: vehicles.yearFrom, to: vehicles.yearTo })
+      .from(vehicles)
+      .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+      .where(scope);
+    // Só os anos cobertos por alguma aplicação; faixa sem início conta a partir do menor ano conhecido.
+    const thisYear = new Date().getFullYear();
+    const known = ranges.flatMap((r) => [r.from, r.to]).filter((y): y is number => y != null);
+    const floor = known.length ? Math.min(...known) : thisYear;
+    const set = new Set<number>();
+    for (const r of ranges) {
+      if (r.from == null && r.to == null) continue;
+      for (let y = r.from ?? floor; y <= (r.to ?? thisYear); y++) set.add(y);
+    }
+    years = [...set].sort((a, b) => b - a);
+    const eng = await db
+      .selectDistinct({ engine: vehicles.engine })
+      .from(vehicles)
+      .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+      .where(vehicleWhere({ ...f, engine: undefined }))
+      .orderBy(asc(vehicles.engine));
+    engines = eng.map((e) => e.engine).filter((e): e is string => !!e);
+  }
+  return { manufacturers: mfrs, models: dedupeModels(models), years, engines };
+}
+
+function dedupeModels(rows: { value: string; label: string }[]) {
+  const seen = new Map<string, string>();
+  for (const r of rows) if (!seen.has(r.value)) seen.set(r.value, r.label);
+  return [...seen].map(([value, label]) => ({ value, label }));
+}
+
+/** Veículos que batem com o filtro, cada um com seus filtros Starfil. */
+export async function findVehicles(f: VehicleFilter, limit = 200) {
+  const rows = await db
+    .select({
+      vehicleId: vehicles.id,
+      segment: vehicles.segment,
+      manufacturer: manufacturers.name,
+      model: vehicles.model,
+      engine: vehicles.engine,
+      version: vehicles.version,
+      fuel: vehicles.fuel,
+      yearFrom: vehicles.yearFrom,
+      monthFrom: vehicles.monthFrom,
+      yearTo: vehicles.yearTo,
+      monthTo: vehicles.monthTo,
+      cabinFilterLocation: vehicles.cabinFilterLocation,
+      position: applications.position,
+      code: products.code,
+      slug: products.slug,
+      status: products.status,
+    })
+    .from(vehicles)
+    .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+    .leftJoin(applications, eq(applications.vehicleId, vehicles.id))
+    .leftJoin(products, eq(products.id, applications.productId))
+    .where(vehicleWhere(f))
+    .orderBy(asc(manufacturers.name), asc(vehicles.model), asc(vehicles.engine), asc(vehicles.yearFrom), asc(vehicles.id))
+    .limit(limit * 8);
+
+  type V = Omit<(typeof rows)[number], "position" | "code" | "slug" | "status"> & {
+    filters: { position: Position; code: string; slug: string; status: string }[];
+  };
+  const byId = new Map<number, V>();
+  for (const r of rows) {
+    const { position, code, slug, status, ...v } = r;
+    const entry = byId.get(v.vehicleId) ?? { ...v, filters: [] };
+    if (position && code && slug && status) entry.filters.push({ position, code, slug, status });
+    byId.set(v.vehicleId, entry);
+  }
+  return [...byId.values()].slice(0, limit);
+}
+
+export async function catalogStats() {
+  const [r] = await db.execute<{ products: number; vehicles: number; applications: number }>(sql`
+    select (select count(*)::int from ${products}) as products,
+           (select count(*)::int from ${vehicles}) as vehicles,
+           (select count(*)::int from ${applications}) as applications
+  `);
+  return r;
+}

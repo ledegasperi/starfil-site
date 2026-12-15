@@ -1,5 +1,5 @@
 export const SEGMENTS = {
-  auto: "Automóveis e utilitários",
+  auto: "Automóveis",
   caminhao: "Caminhões",
   onibus: "Ônibus",
   trator: "Tratores",
@@ -61,4 +61,20 @@ export function formatYearRange(
   if (!a && b) return `até ${b}`;
   if (a === b) return a;
   return `${a} a ${b}`;
+}
+
+/** Slug de URL de cada posição (/catalogo/oleo). */
+export const POSITION_SLUGS: Record<Position, string> = {
+  ar_primario: "ar",
+  ar_seguranca: "ar-seguranca",
+  ar_cabine: "cabine",
+  lubrificante: "oleo",
+  combustivel: "combustivel",
+  direcao: "direcao-hidraulica",
+  kit: "kit",
+};
+
+export function positionFromSlug(slug: string): Position | null {
+  const hit = (Object.entries(POSITION_SLUGS) as [Position, string][]).find(([, s]) => s === slug);
+  return hit ? hit[0] : null;
 }

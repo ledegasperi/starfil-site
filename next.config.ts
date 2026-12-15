@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Modelo de cache clássico (revalidate por rota): mais previsível para o prazo do MVP.
+  cacheComponents: false,
+  partialPrefetching: false,
+  output: "standalone",
   turbopack: {
     rules: {
       "*.css": {

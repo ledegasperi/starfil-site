@@ -1,0 +1,177 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getProductBySlug } from "@/lib/catalog";
+import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, STATUS_LABELS } from "@/lib/labels";
+
+export const revalidate = 300;
+
+type Data = NonNullable<Awaited<ReturnType<typeof getProductBySlug>>>;
+
+function productTitle(d: Data) {
+  const type = d.product.position ? POSITIONS[d.product.position] : "Filtro";
+  return `${type} Starfil ${d.product.code}`;
+}
+
+export async function generateMetadata({ params }: PageProps<"/produto/[slug]">): Promise<Metadata> {
+  const d = await getProductBySlug((await params).slug);
+  if (!d) return {};
+  const brands = [...new Set(d.applications.map((a) => a.manufacturer))].slice(0, 4).join(", ");
+  const ref = d.refs.find((r) => !r.isOriginal);
+  const title = [productTitle(d), ref && `equivale a ${ref.brand} ${ref.code}`, brands].filter(Boolean).join(" – ");
+  return {
+    title: { absolute: title },
+    description: `${productTitle(d)}: especificações, equivalências e ${d.applications.length} aplicações${brands ? ` em ${brands}` : ""}.`,
+    alternates: { canonical: `/produto/${d.product.slug}` },
+  };
+}
+
+export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]">) {
+  const d = await getProductBySlug((await params).slug);
+  if (!d) notFound();
+  const { product, specs, refs, images, applications, replacement } = d;
+
+  const byManufacturer = new Map<string, typeof applications>();
+  for (const a of applications) {
+    const list = byManufacturer.get(a.manufacturer) ?? [];
+    list.push(a);
+    byManufacturer.set(a.manufacturer, list);
+  }
+  const competitors = refs.filter((r) => !r.isOriginal);
+  const originals = refs.filter((r) => r.isOriginal);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: productTitle(d),
+    sku: product.code,
+    mpn: product.code,
+    brand: { "@type": "Brand", name: "Starfil" },
+    category: product.position ? POSITIONS[product.position] : undefined,
+    additionalProperty: specs.map((s) => ({ "@type": "PropertyValue", name: s.label, value: s.value, unitText: s.unit ?? undefined })),
+  };
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <nav aria-label="Trilha" className="text-sm text-muted">
+        <Link href="/">Início</Link> ›{" "}
+        {product.position ? (
+          <Link href={`/catalogo/${POSITION_SLUGS[product.position]}`}>{POSITIONS[product.position]}</Link>
+        ) : (
+          <Link href="/catalogo">Catálogo</Link>
+        )}{" "}
+        › <span className="text-ink">{product.code}</span>
+      </nav>
+
+      <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-paper text-sm text-muted">
+          {images.length ? `${images.length} foto(s)` : "Foto em breve"}
+        </div>
+        <div className="flex flex-col gap-4">
+          <span className="text-sm font-semibold uppercase tracking-wider text-brand-dark">
+            {product.position ? POSITIONS[product.position] : "Filtro"}
+          </span>
+          <h1 className="font-display text-4xl font-extrabold sm:text-5xl">{product.code}</h1>
+          {product.status !== "ativo" && (
+            <span className="self-start rounded bg-accent px-2 py-1 text-xs font-semibold uppercase tracking-wider text-ink">
+              {STATUS_LABELS[product.status]}
+            </span>
+          )}
+          {replacement && (
+            <p>
+              Substituído por{" "}
+              <Link href={`/produto/${replacement.slug}`} className="font-semibold text-brand-dark underline">
+                {replacement.code}
+              </Link>
+            </p>
+          )}
+          {product.description && <p className="text-lg leading-relaxed text-muted">{product.description}</p>}
+
+          <section aria-labelledby="specs" className="mt-2">
+            <h2 id="specs" className="mb-2 font-display text-lg font-bold">Especificações</h2>
+            {specs.length ? (
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[15px]">
+                {specs.map((s) => (
+                  <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1.5">
+                    <dt className="text-muted">{s.label}</dt>
+                    <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <p className="text-muted">Especificações técnicas em breve.</p>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {(competitors.length > 0 || originals.length > 0) && (
+        <section aria-labelledby="equiv">
+          <h2 id="equiv" className="mb-3 font-display text-2xl font-bold">Equivalências</h2>
+          <div className="grid gap-6 sm:grid-cols-2">
+            {competitors.length > 0 && (
+              <RefList title="Outras marcas" items={competitors} />
+            )}
+            {originals.length > 0 && <RefList title="Números originais" items={originals} />}
+          </div>
+        </section>
+      )}
+
+      <section aria-labelledby="apps">
+        <h2 id="apps" className="mb-3 font-display text-2xl font-bold">
+          Aplicações <span className="text-base font-normal text-muted">({applications.length})</span>
+        </h2>
+        {applications.length === 0 && <p className="text-muted">Nenhuma aplicação cadastrada.</p>}
+        <div className="flex flex-col gap-6">
+          {[...byManufacturer].map(([mfr, list]) => (
+            <div key={mfr}>
+              <h3 className="mb-2 font-semibold">{mfr}</h3>
+              <div className="overflow-x-auto rounded-xl border border-line">
+                <table className="w-full min-w-[640px] table-fixed text-left text-[15px]">
+                  <colgroup><col className="w-[18%]" /><col className="w-[20%]" /><col /><col className="w-[16%]" /><col className="w-[13%]" /></colgroup>
+                  <thead className="bg-paper text-sm text-muted">
+                    <tr>
+                      <th className="px-4 py-2 font-semibold">Modelo</th>
+                      <th className="px-4 py-2 font-semibold">Motor</th>
+                      <th className="px-4 py-2 font-semibold">Versão</th>
+                      <th className="px-4 py-2 font-semibold">Anos</th>
+                      <th className="px-4 py-2 font-semibold">Linha</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((a, i) => (
+                      <tr key={i} className="border-t border-line align-top">
+                        <td className="px-4 py-2 font-medium">{a.model}</td>
+                        <td className="px-4 py-2">{a.engine ?? "–"}</td>
+                        <td className="px-4 py-2 text-muted">{[a.version, a.fuel].filter(Boolean).join(" · ") || "–"}</td>
+                        <td className="whitespace-nowrap px-4 py-2">{formatYearRange(a.yearFrom, a.monthFrom, a.yearTo, a.monthTo)}</td>
+                        <td className="px-4 py-2 text-muted">{SEGMENTS[a.segment]}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function RefList({ title, items }: { title: string; items: Data["refs"] }) {
+  return (
+    <div className="rounded-xl border border-line">
+      <h3 className="border-b border-line px-4 py-2 text-sm font-semibold text-muted">{title}</h3>
+      <ul className="divide-y divide-line text-[15px]">
+        {items.map((r) => (
+          <li key={r.id} className="flex justify-between gap-4 px-4 py-2">
+            <span className="text-muted">{r.brand}</span>
+            <span className="font-semibold">{r.code}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

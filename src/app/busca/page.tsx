@@ -1,0 +1,97 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ProductChip } from "@/components/product-chip";
+import { SearchBox } from "@/components/search-box";
+import { searchCode } from "@/lib/catalog";
+import { splitCodes } from "@/lib/codes";
+import { POSITIONS } from "@/lib/labels";
+
+export const metadata: Metadata = { title: "Busca por código", robots: { index: false } };
+
+export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
+  const raw = (await searchParams).q;
+  const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
+  const codes = splitCodes(q).slice(0, 50);
+
+  if (codes.length > 1) {
+    const results = await Promise.all(codes.map(async (c) => ({ input: c, hits: await searchCode(c, 5) })));
+    return (
+      <Shell q={q}>
+        <h1 className="font-display text-2xl font-bold">Correspondência de {codes.length} códigos</h1>
+        <div className="overflow-x-auto rounded-xl border border-line">
+          <table className="w-full text-left text-[15px]">
+            <thead className="bg-paper text-sm text-muted">
+              <tr>
+                <th className="px-4 py-3 font-semibold">Código buscado</th>
+                <th className="px-4 py-3 font-semibold">Encontrado em</th>
+                <th className="px-4 py-3 font-semibold">Starfil</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.map(({ input, hits }) => {
+                const exact = hits.filter((h) => h.exact);
+                return (
+                  <tr key={input} className="border-t border-line align-top">
+                    <td className="px-4 py-3 font-semibold">{input}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {exact.length ? (exact[0].matchedBrand ?? "Starfil") : hits.length ? "Parecidos" : "Não encontrado"}
+                    </td>
+                    <td className="flex flex-wrap gap-2 px-4 py-3">
+                      {(exact.length ? exact : hits.slice(0, 3)).map((h) => (
+                        <ProductChip key={h.productId} code={h.code} slug={h.slug} status={h.status} />
+                      ))}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Shell>
+    );
+  }
+
+  const hits = q ? await searchCode(q) : [];
+  const exact = hits.filter((h) => h.exact);
+  if (exact.length === 1) redirect(`/produto/${exact[0].slug}`);
+
+  return (
+    <Shell q={q}>
+      <h1 className="font-display text-2xl font-bold">
+        {q ? (hits.length ? `Resultados para “${q}”` : `Nada encontrado para “${q}”`) : "Busca por código"}
+      </h1>
+      {q && !hits.length && (
+        <p className="text-muted">
+          Confira o código ou <Link href="/veiculos" className="text-brand-dark underline">busque pelo veículo</Link>.
+        </p>
+      )}
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {hits.map((h) => (
+          <li key={h.productId}>
+            <Link href={`/produto/${h.slug}`} className="flex flex-col gap-1 rounded-xl border border-line p-4 no-underline hover:border-brand">
+              <span className="text-xs font-semibold uppercase tracking-wider text-brand-dark">
+                {h.position ? POSITIONS[h.position] : "Filtro"}
+              </span>
+              <span className="font-display text-xl font-bold">{h.code}</span>
+              {h.matchedBrand && (
+                <span className="text-sm text-muted">
+                  Equivale a {h.matchedCode} ({h.matchedBrand})
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Shell>
+  );
+}
+
+function Shell({ q, children }: { q: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <SearchBox compact defaultValue={q} />
+      {children}
+    </div>
+  );
+}
