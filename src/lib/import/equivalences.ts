@@ -148,6 +148,8 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
   const issues: ImportIssue[] = [];
   const byCode = new Map<string, EquivProduct>();
   const skippedCodes: string[] = [];
+  /** Equivalências das linhas CX, somadas ao filtro base no fim (ex.: Tecfil ACP126 do CAB214). */
+  const cxRefs: { base: string; refs: EquivProduct["refs"] }[] = [];
   let rows = 0;
 
   for (const sheet of sheets) {
@@ -192,6 +194,13 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
         if (allCodes.has(normalizeCode(cx[1]))) {
           issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `${code} é caixa fechada do ${cx[1]}: ignorado` });
           skippedCodes.push(code);
+          const refs: EquivProduct["refs"] = [];
+          cols.forEach((c, idx) => {
+            if (c?.kind !== "brand" || !r[idx]) return;
+            parseCompetitorCell(c.brand, r[idx]).forEach((x) => refs.push({ ...x, isOriginal: false }));
+          });
+          if (get("original")) parseOriginals(get("original")).forEach((o) => refs.push({ ...o, isOriginal: true }));
+          cxRefs.push({ base: normalizeCode(cx[1]), refs });
           continue;
         }
         issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `${code} é caixa fechada, mas não existe ${cx[1]} na planilha: importado como está` });
@@ -241,6 +250,8 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       byCode.set(norm, entry);
     }
   }
+
+  for (const { base, refs } of cxRefs) byCode.get(base)?.refs.push(...refs);
 
   // Remove equivalências repetidas no mesmo produto
   for (const p of byCode.values()) {

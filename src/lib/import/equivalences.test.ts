@@ -63,11 +63,15 @@ test("código CX é ignorado quando existe o código base", () => {
         H,
         ["CAB204", "Leve", "Filtro de Cabine", "5", "", "", "ACP001"],
         ["CAB204CX60", "Leve", "Filtro de Cabine", "1", "", "", "ACP001"],
+        ["CAB214", "Leve", "Filtro de Cabine", "5", "", "", ""],
+        ["CAB214CX60", "Leve", "Filtro de Cabine", "1", "", "", "ACP126"],
         ["CAB999CX60", "Leve", "Filtro de Cabine", "1", "", "", "ACP002"],
       ],
     },
   ]);
-  assert.deepEqual(r.products.map((p) => p.code), ["CAB204", "CAB999CX60"]);
+  assert.deepEqual(r.products.map((p) => p.code), ["CAB204", "CAB214", "CAB999CX60"]);
+  assert.deepEqual(r.products[0].refs, [{ brand: "Tecfil", code: "ACP001", isOriginal: false }]);
+  assert.deepEqual(r.products[1].refs, [{ brand: "Tecfil", code: "ACP126", isOriginal: false }]);
   assert.ok(r.issues.some((i) => /não existe CAB999/.test(i.message)));
 });
 
