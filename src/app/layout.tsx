@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
             <Link href="/" className="flex items-center gap-2 no-underline" aria-label="Starfil, página inicial" title="Página inicial">
               {/* Logo enviado pelo Leandro (16/12/2026); falta a versão para fundo escuro e o símbolo */}
-              <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-11 w-auto sm:h-14" />
+              <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-14 w-auto sm:h-[72px]" />
             </Link>
             <nav aria-label="Principal" className="flex flex-wrap gap-5 text-[15px] font-medium">
               {NAV.map((n) => (
