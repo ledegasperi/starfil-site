@@ -23,6 +23,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/admin">) 
           <Link href="/admin/importar">Importar planilha</Link>
           <Link href="/admin/imagens">Imagens</Link>
           <Link href="/admin/importacoes">Histórico</Link>
+          <Link href="/admin/links">Links de visualização</Link>
         </nav>
         <form action={sair} className="ml-auto flex items-center gap-3 text-sm text-muted">
           {user.name}

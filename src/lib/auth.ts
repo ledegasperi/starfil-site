@@ -1,29 +1,19 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { readSigned, signValue } from "@/lib/signed";
 
 export { hashPassword, verifyPassword } from "@/lib/auth-hash";
 
-const COOKIE = "sf_session";
+export const SESSION_COOKIE = "sf_session";
+const COOKIE = SESSION_COOKIE;
 const MAX_AGE = 60 * 60 * 12; // 12 horas
 
-function secret() {
-  const s = process.env.AUTH_SECRET;
-  if (!s || s.length < 16) throw new Error("AUTH_SECRET ausente ou curta demais");
-  return s;
-}
-
-function sign(payload: string) {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
-}
-
 export async function startSession(userId: number) {
-  const payload = Buffer.from(JSON.stringify({ u: userId, e: Math.floor(Date.now() / 1000) + MAX_AGE })).toString("base64url");
-  (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
+  (await cookies()).set(COOKIE, signValue({ u: userId, e: Math.floor(Date.now() / 1000) + MAX_AGE }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -37,14 +27,8 @@ export async function endSession() {
 }
 
 export async function currentUser() {
-  const raw = (await cookies()).get(COOKIE)?.value;
-  if (!raw) return null;
-  const [payload, sig] = raw.split(".");
-  if (!payload || !sig) return null;
-  const expected = sign(payload);
-  if (sig.length !== expected.length || !timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-  const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as { u: number; e: number };
-  if (data.e < Date.now() / 1000) return null;
+  const data = readSigned<{ u: number; e: number }>((await cookies()).get(COOKIE)?.value);
+  if (!data) return null;
   const [user] = await db
     .select({ id: users.id, name: users.name, email: users.email, role: users.role })
     .from(users)

@@ -234,6 +234,23 @@ export const users = pgTable(
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
 );
 
+/**
+ * Link de visualização da homologação: quem abre /v/<token> vê o site até a
+ * data de validade. Cancelar (revokedAt) derruba o acesso na hora.
+ */
+export const previewLinks = pgTable(
+  "preview_links",
+  {
+    id: serial("id").primaryKey(),
+    token: text("token").notNull(),
+    label: text("label"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("preview_links_token_uq").on(t.token)],
+);
+
 const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 /** Planilha enviada no admin, guardada até o usuário confirmar ou cancelar a importação. */
