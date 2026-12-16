@@ -8,15 +8,13 @@ function plain(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-const OPEN_FIRST = 3;
-
 /**
- * Aplicações do produto: uma tabela por montadora (cartões no celular),
- * campo para filtrar e montadoras recolhíveis quando a lista é longa.
+ * Aplicações do produto: uma tabela por montadora (cartões no celular) e
+ * campo para filtrar. As montadoras vêm sempre recolhidas (pedido do
+ * Leandro); ao filtrar, as que têm resultado abrem.
  */
 export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
-  const long = groups.length > OPEN_FIRST + 1 && total > 10;
   const [query, setQuery] = useState("");
   const [toggled, setToggled] = useState<Set<string>>(new Set());
 
@@ -36,8 +34,8 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
 
   const filtering = query.trim().length > 0;
   const shown = filtered.reduce((n, g) => n + g.rows.length, 0);
-  const isOpen = (name: string, i: number) => {
-    const byDefault = filtering || !long || i < OPEN_FIRST;
+  const isOpen = (name: string) => {
+    const byDefault = filtering;
     return toggled.has(name) ? !byDefault : byDefault;
   };
   const toggle = (name: string) =>
@@ -70,8 +68,8 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
         </div>
       )}
       {filtering && !shown && <p className="text-muted">Nenhuma aplicação com “{query}”.</p>}
-      {filtered.map((g, i) => {
-        const open = isOpen(g.manufacturer, i);
+      {filtered.map((g) => {
+        const open = isOpen(g.manufacturer);
         return (
           <div key={g.manufacturer} className="rounded-xl border border-line">
             <h3>

@@ -44,7 +44,6 @@ async function parse(token: string) {
         // Equivalências somam às da base ABC (as marcas das duas bases se completam)
         const first = await applyEquivalenceImport(parsed.equiv, { fileName: up.name, userId, overwrite: false });
         await applyLegacyImport(parsed.legacy, { fileName: up.name, userId, mode: overwrite ? "merge" : "add" });
-        if (parsed.products.specs.length) await applyProductSheets(parsed.products, { fileName: up.name, userId, overwrite });
         return first;
       },
     };
@@ -156,7 +155,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
         <h1 className="font-display text-2xl font-bold">Conferir: {name}</h1>
         <p className="text-muted">
           {kind === "base_geral"
-            ? "Base de dados geral: aplicações, equivalências, originais e EAN"
+            ? "Base de dados geral: aplicações, equivalências e originais"
             : kind === "equivalencias"
             ? "Base de equivalências e números originais"
             : [kind === "aplicacoes" && "Aplicações por veículo", hasProd && "Produtos e especificações"].filter(Boolean).join(" + ")}

@@ -254,9 +254,12 @@ export async function listProductsByPosition(position: Position) {
           where a.product_id = "products"."id" order by 1 limit 4) x)`,
       summary: products.applicationSummary,
       line: products.line,
-      // Montadoras dos números originais (sem a genérica "Montadora")
+      // Montadoras dos números originais (sem a genérica "Montadora"); o kit
+      // usa as dos filtros que o compõem
       makers: sql<string[] | null>`(select array_agg(distinct r.brand) from ${crossReferences} r
-          where r.product_id = "products"."id" and r.is_original and r.brand <> 'Montadora')`,
+          where (r.product_id = "products"."id"
+                 or r.product_id in (select k.component_id from ${kitItems} k where k.kit_id = "products"."id"))
+            and r.is_original and r.brand <> 'Montadora')`,
     })
     .from(products)
     .where(eq(products.position, position))

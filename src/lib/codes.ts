@@ -51,7 +51,8 @@ export const STARFIL_CODE_ALIASES: Record<string, string> = { FAC8119: "CAB811" 
 
 /** Converte um código Starfil para a forma usada no site; devolve também o código antigo, se mudou. */
 export function canonicalStarfilCode(code: string): { code: string; oldCode: string | null } {
-  const trimmed = code.trim();
+  // O "*" que a Starfil usa como marcação não faz parte do código (pedido do Leandro, 16/12/2026)
+  const trimmed = code.replace(/\*/g, "").trim();
   const explicit = STARFIL_CODE_ALIASES[normalizeCode(trimmed)];
   if (explicit) return { code: explicit, oldCode: trimmed };
   const m = trimmed.match(/^([A-Za-z]+)(\d.*)$/);

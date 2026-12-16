@@ -110,7 +110,7 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
 
     for (let i = h + 1; i < sheet.rows.length; i++) {
       const r = sheet.rows[i].map((c) => (c ?? "").toString().trim());
-      const code = (r[codeCol] ?? "").replace(/\*+$/, "").trim();
+      const code = (r[codeCol] ?? "").replace(/\*/g, "").trim();
       if (!code) continue;
       const row = i + 1;
       if (isExample(code)) {

@@ -57,6 +57,13 @@
       "when": 1797447803341,
       "tag": "0007_novos_tipos_e_industrial",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797448872290,
+      "tag": "0008_sem_ean_e_asterisco",
+      "breakpoints": true
     }
   ]
 }

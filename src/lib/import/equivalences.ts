@@ -261,7 +261,7 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
     // quando o código sem CX existe na planilha (decisão do Leandro, 16/12/2026).
     const codeIdx = cols.findIndex((c) => c?.kind === "code");
     const allCodes = new Set(
-      sheet.rows.slice(hIdx + 1).map((r) => normalizeCode((r[codeIdx] ?? "").toString().replace(/\*+$/, ""))),
+      sheet.rows.slice(hIdx + 1).map((r) => normalizeCode((r[codeIdx] ?? "").toString().replace(/\*/g, ""))),
     );
 
     for (let i = hIdx + 1; i < sheet.rows.length; i++) {
@@ -328,7 +328,7 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       }
       if (code.endsWith("*")) {
         issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código "${code}" com asterisco: gravado sem o asterisco` });
-        code = code.replace(/\*+$/, "").trim();
+        code = code.replace(/\*/g, "").trim();
       }
       const cx = code.match(/^(.+?\d[A-Za-z]?)CX(\d+)$/i);
       if (cx) {

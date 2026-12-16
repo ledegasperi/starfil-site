@@ -2,8 +2,8 @@
  * Leitura da "Base de Dados Geral" da Starfil (Leandro, 16/12/2026): uma linha
  * por filtro × veículo, com tipo, EAN, tipo de aplicação, números originais,
  * montadora, veículo, motor, anos e uma coluna por concorrente.
- * Função pura: não toca no banco. Gera as três partes que o resto do
- * importador já sabe gravar: aplicações, equivalências e o EAN.
+ * Função pura: não toca no banco. Gera as partes que o resto do importador
+ * já sabe gravar: aplicações e equivalências. O EAN não vai para o site.
  *
  * Regras do Leandro: o "*" no fim do código Starfil sai; célula só com "-"
  * fica vazia.
@@ -14,7 +14,6 @@ import type { Position, Segment } from "@/lib/labels";
 import { GENERIC_BRAND, parseCompetitorCell, positionFromType, type EquivProduct, type EquivResult } from "./equivalences";
 import { parseYear, type LegacyResult, type LegacyVehicle, type SheetRows } from "./legacy";
 import { canonicalManufacturer, splitManufacturerPrefix } from "./manufacturers";
-import type { ProductSheetResult } from "./products-sheet";
 
 function plain(s: string): string {
   return s
@@ -146,7 +145,6 @@ function stripMaker(text: string, maker: string, rawMaker: string): string {
 export type BaseGeralResult = {
   legacy: LegacyResult;
   equiv: EquivResult;
-  products: ProductSheetResult;
   issues: ImportIssue[];
   stats: {
     rows: number;
@@ -165,7 +163,6 @@ export function parseBaseGeral(sheets: SheetRows[]): BaseGeralResult {
   const issues: ImportIssue[] = [];
   const vehicles = new Map<string, LegacyVehicle>();
   const products = new Map<string, EquivProduct & { segCount: Map<Segment, number>; refKeys: Set<string> }>();
-  const eans = new Map<string, Set<string>>();
   const eansWithoutCode = new Set<string>();
   let rows = 0;
   let rowsWithoutCode = 0;
@@ -291,9 +288,6 @@ export function parseBaseGeral(sheets: SheetRows[]): BaseGeralResult {
       for (const o of parseOriginalText(get(r, "original"))) addRef(o.brand, o.code, true);
       for (const b of brandCols) for (const c of parseCompetitorCell(b.brand, cell(r[b.i]))) addRef(c.brand, c.code, false);
       products.set(norm, p);
-
-      const ean = get(r, "ean").replace(/\D/g, "");
-      if (ean.length >= 8) eans.set(norm, (eans.get(norm) ?? new Set()).add(ean));
     });
   }
 
@@ -302,20 +296,6 @@ export function parseBaseGeral(sheets: SheetRows[]): BaseGeralResult {
     const top = [...segCount].sort((a, b) => b[1] - a[1])[0]?.[0];
     return { ...p, line: top ? lineFromSegment(top) : null };
   });
-  for (const [norm, set] of eans) {
-    if (set.size > 1) {
-      const p = products.get(norm)!;
-      issues.push({ sheet: p.sheet, row: p.row, level: "aviso", message: `${p.code} tem ${set.size} EAN diferentes: ficou o primeiro` });
-    }
-  }
-  const specs = [...eans].map(([norm, set]) => ({
-    code: products.get(norm)!.code,
-    key: "ean",
-    label: "EAN-13",
-    value: [...set][0],
-    unit: null,
-    sort: 0,
-  }));
   const vehicleList = [...vehicles.values()];
   const competitorRefs = equivProducts.reduce((n, p) => n + p.refs.filter((r) => !r.isOriginal).length, 0);
   const originalRefs = equivProducts.reduce((n, p) => n + p.refs.filter((r) => r.isOriginal).length, 0);
@@ -341,13 +321,6 @@ export function parseBaseGeral(sheets: SheetRows[]): BaseGeralResult {
         originalsWithoutBrand: equivProducts.reduce((n, p) => n + p.refs.filter((r) => r.isOriginal && r.brand === GENERIC_BRAND).length, 0),
         kits: 0,
       },
-    },
-    products: {
-      products: [],
-      specs: specs.map((x) => ({ ...x, row: products.get(normalizeCode(x.code))!.row })),
-      refs: [],
-      issues: [],
-      stats: { products: 0, specProducts: specs.length, specValues: specs.length, fields: 1, refs: 0 },
     },
     issues,
     stats: {
