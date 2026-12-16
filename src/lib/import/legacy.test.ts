@@ -40,7 +40,7 @@ test("lê uma aba no formato padrão", () => {
   assert.equal(gol.fuel, "Flex");
   assert.equal(gol.cabinFilterLocation, "A");
   assert.deepEqual(gol.filters, [
-    { position: "ar_cabine", code: "FAC204" },
+    { position: "ar_cabine", code: "CAB204", oldCode: "FAC204" },
     { position: "ar_primario", code: "FPL2204" },
     { position: "lubrificante", code: "FLB1081i" },
     { position: "combustivel", code: "FC55i" },

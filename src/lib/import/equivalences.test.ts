@@ -53,3 +53,26 @@ test("planilha: kit repetido é ignorado e asterisco sai do código", () => {
   assert.equal(r.products[1].code, "CAB008");
   assert.equal(r.issues.filter((i) => i.level === "erro").length, 1);
 });
+
+test("código CX é ignorado quando existe o código base", () => {
+  const H = ["Código STARFIL", "LINHA", "TIPO", "Múltiplo", "APLICAÇÃO", "Nº ORIGINAL", "TECFIL"];
+  const r = parseEquivalenceWorkbook([
+    {
+      name: "P",
+      rows: [
+        H,
+        ["CAB204", "Leve", "Filtro de Cabine", "5", "", "", "ACP001"],
+        ["CAB204CX60", "Leve", "Filtro de Cabine", "1", "", "", "ACP001"],
+        ["CAB999CX60", "Leve", "Filtro de Cabine", "1", "", "", "ACP002"],
+      ],
+    },
+  ]);
+  assert.deepEqual(r.products.map((p) => p.code), ["CAB204", "CAB999CX60"]);
+  assert.ok(r.issues.some((i) => /não existe CAB999/.test(i.message)));
+});
+
+test("FAC antigo vira CAB", async () => {
+  const { canonicalStarfilCode } = await import("@/lib/codes");
+  assert.deepEqual(canonicalStarfilCode("FAC204"), { code: "CAB204", oldCode: "FAC204" });
+  assert.deepEqual(canonicalStarfilCode("FPL2204"), { code: "FPL2204", oldCode: null });
+});

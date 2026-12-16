@@ -32,3 +32,25 @@ export function splitCodes(input: string): string[] {
     .map((s) => s.trim())
     .filter(Boolean);
 }
+
+/**
+ * Prefixos antigos de código Starfil e o prefixo que vale no site.
+ * A planilha de aplicações do site antigo usa FAC204 para o filtro de cabine
+ * que a base ABC chama de CAB204 (confirmado veículo a veículo em 16/12/2026).
+ * Para inverter (mostrar FAC), troque para { CAB: "FAC" }.
+ */
+export const STARFIL_PREFIX_ALIASES: Record<string, string> = { FAC: "CAB" };
+
+/** Converte um código Starfil para a forma usada no site; devolve também o código antigo, se mudou. */
+export function canonicalStarfilCode(code: string): { code: string; oldCode: string | null } {
+  const trimmed = code.trim();
+  const m = trimmed.match(/^([A-Za-z]+)(\d.*)$/);
+  if (m) {
+    const target = STARFIL_PREFIX_ALIASES[m[1].toUpperCase()];
+    if (target) return { code: target + m[2], oldCode: trimmed };
+  }
+  return { code: trimmed, oldCode: null };
+}
+
+/** Marca usada nas equivalências para guardar o código antigo da própria Starfil. */
+export const OLD_CODE_BRAND = "Starfil (código antigo)";

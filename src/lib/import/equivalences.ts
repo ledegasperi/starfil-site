@@ -24,6 +24,8 @@ export type EquivProduct = {
 
 export type EquivResult = {
   products: EquivProduct[];
+  /** Códigos que não devem existir como produto próprio (caixas fechadas CX). */
+  skippedCodes: string[];
   issues: ImportIssue[];
   stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number };
 };
@@ -145,6 +147,7 @@ export function parseCompetitorCell(columnBrand: string, cell: string): { brand:
 export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
   const issues: ImportIssue[] = [];
   const byCode = new Map<string, EquivProduct>();
+  const skippedCodes: string[] = [];
   let rows = 0;
 
   for (const sheet of sheets) {
@@ -158,6 +161,13 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       if (!p) return null;
       return { kind: "brand", brand: BRAND_LABELS[p] ?? titleCase(h) } as const;
     });
+
+    // Códigos de caixa fechada (CAB204CX60) repetem o filtro base: são ignorados
+    // quando o código sem CX existe na planilha (decisão do Leandro, 16/12/2026).
+    const codeIdx = cols.findIndex((c) => c?.kind === "code");
+    const allCodes = new Set(
+      sheet.rows.slice(hIdx + 1).map((r) => normalizeCode((r[codeIdx] ?? "").toString().replace(/\*+$/, ""))),
+    );
 
     for (let i = hIdx + 1; i < sheet.rows.length; i++) {
       const r = sheet.rows[i].map((c) => (c ?? "").toString().trim());
@@ -176,6 +186,15 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       if (code.endsWith("*")) {
         issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código "${code}" com asterisco: gravado sem o asterisco` });
         code = code.replace(/\*+$/, "").trim();
+      }
+      const cx = code.match(/^(.+?\d[A-Za-z]?)CX(\d+)$/i);
+      if (cx) {
+        if (allCodes.has(normalizeCode(cx[1]))) {
+          issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `${code} é caixa fechada do ${cx[1]}: ignorado` });
+          skippedCodes.push(code);
+          continue;
+        }
+        issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `${code} é caixa fechada, mas não existe ${cx[1]} na planilha: importado como está` });
       }
       const typeLabel = get("type") || null;
       const position = typeLabel ? positionFromType(typeLabel) : null;
@@ -238,6 +257,7 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
   const all = products.flatMap((p) => p.refs);
   return {
     products,
+    skippedCodes,
     issues,
     stats: {
       rows,

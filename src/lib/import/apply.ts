@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   applications,
@@ -10,7 +10,7 @@ import {
   productSpecs,
   vehicles,
 } from "@/db/schema";
-import { normalizeCode, productSlug, slugify } from "@/lib/codes";
+import { normalizeCode, OLD_CODE_BRAND, productSlug, slugify } from "@/lib/codes";
 import type { Position } from "@/lib/labels";
 import type { EquivResult } from "./equivalences";
 import type { LegacyResult } from "./legacy";
@@ -99,6 +99,22 @@ export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions
         .where(inArray(products.codeNorm, part));
       rows.forEach((r) => productId.set(r.codeNorm, r.id));
     }
+
+    // Códigos antigos (FAC → CAB) continuam encontráveis pela busca
+    const oldCodes = new Map<string, string>();
+    for (const v of parsed.vehicles) for (const f of v.filters) if (f.oldCode) oldCodes.set(normalizeCode(f.code), f.oldCode);
+    const oldRefs = [...oldCodes].map(([norm, old]) => ({
+      productId: productId.get(norm)!,
+      brand: OLD_CODE_BRAND,
+      code: old,
+      codeNorm: normalizeCode(old),
+      isOriginal: false,
+      importId: imp.id,
+    }));
+    for (const part of chunks(oldRefs)) await tx.insert(crossReferences).values(part).onConflictDoNothing();
+    // Produtos gravados antes com o código antigo deixam de existir.
+    const oldNorms = [...oldCodes.values()].map(normalizeCode);
+    for (const part of chunks(oldNorms)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
     // 3. Substitui veículos e aplicações
     await tx.delete(applications);
@@ -206,7 +222,11 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
       rows.forEach((r) => idByNorm.set(r.codeNorm, r.id));
     }
     const ids = [...idByNorm.values()];
-    for (const part of chunks(ids)) await tx.delete(crossReferences).where(inArray(crossReferences.productId, part));
+    for (const part of chunks(ids)) {
+      await tx
+        .delete(crossReferences)
+        .where(and(inArray(crossReferences.productId, part), ne(crossReferences.brand, OLD_CODE_BRAND)));
+    }
 
     const refValues = parsed.products.flatMap((p) =>
       p.refs.map((r) => ({
@@ -240,6 +260,9 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
         .values(part)
         .onConflictDoUpdate({ target: [productSpecs.productId, productSpecs.key], set: { value: sql`excluded.value` } });
     }
+
+    const skipped = parsed.skippedCodes.map(normalizeCode);
+    for (const part of chunks(skipped)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
     return { importId: imp.id, products: ids.length, refs: refCount };
   });

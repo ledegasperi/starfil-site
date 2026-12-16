@@ -8,7 +8,7 @@
  * problemas encontrados, sem tocar no banco.
  */
 import type { ImportIssue } from "@/db/schema";
-import { normalizeCode } from "@/lib/codes";
+import { canonicalStarfilCode, normalizeCode } from "@/lib/codes";
 import type { Position, Segment } from "@/lib/labels";
 import { canonicalManufacturer, isKnownManufacturer } from "./manufacturers";
 
@@ -28,7 +28,7 @@ export type LegacyVehicle = {
   yearTo: number | null;
   monthTo: number | null;
   cabinFilterLocation: string | null;
-  filters: { position: Position; code: string }[];
+  filters: { position: Position; code: string; oldCode?: string }[];
 };
 
 export type LegacyResult = {
@@ -264,7 +264,8 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
             issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código suspeito "${code}" na coluna ${header[c] || c + 1}: ignorado` });
             continue;
           }
-          filters.push({ position: f as Position, code });
+          const canon = canonicalStarfilCode(code);
+          filters.push(canon.oldCode ? { position: f as Position, code: canon.code, oldCode: canon.oldCode } : { position: f as Position, code });
         }
       }
       if (filters.length === 0) {
