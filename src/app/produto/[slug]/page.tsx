@@ -249,7 +249,7 @@ function Gallery({ images, code }: { images: Data["images"]; code: string }) {
   );
 }
 
-/** Lista de equivalências; recolhível e fechada por padrão (fora do kit, que já é recolhível). */
+/** Lista de equivalências: aberta, com opção de recolher (fora do kit, que já é recolhível). */
 function RefList({ title, items, collapsible = true }: { title: string; items: Data["refs"]; collapsible?: boolean }) {
   const list = (
     <ul className="zebra divide-y divide-line border-t border-line text-[15px]">
@@ -270,7 +270,7 @@ function RefList({ title, items, collapsible = true }: { title: string; items: D
     );
   }
   return (
-    <details className="group rounded-xl border border-line">
+    <details open className="group rounded-xl border border-line">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
         <h3>
           {title} <span className="font-normal text-muted">({items.length})</span>
