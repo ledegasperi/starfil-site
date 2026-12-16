@@ -24,5 +24,5 @@ export async function proxy(req: NextRequest) {
 
 export const config = {
   // Arquivos do Next, imagens e ícones passam direto
-  matcher: ["/((?!_next/|img/|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/|img/|icones/|favicon.ico|robots.txt).*)"],
 };

@@ -19,6 +19,7 @@ export const metadata: Metadata = {
 const NAV = [
   { href: "/catalogo", label: "Catálogo" },
   { href: "/veiculos", label: "Buscar por veículo" },
+  { href: "/medidas", label: "Busca por medidas" },
   { href: "/catalogo?status=lancamento", label: "Lançamentos" },
 ];
 
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <div className="flex flex-wrap gap-6">
               <Link href="/catalogo" className="text-white">Catálogo</Link>
               <Link href="/veiculos" className="text-white">Buscar por veículo</Link>
+              <Link href="/medidas" className="text-white">Busca por medidas</Link>
             </div>
           </div>
         </footer>

@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { TypeCard } from "@/components/type-card";
 import { SearchBox } from "@/components/search-box";
 import { VehicleSearch } from "@/components/vehicle-search";
 import { catalogStats, positionsWithProducts } from "@/lib/catalog";
-import { POSITION_SLUGS, POSITIONS } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -22,20 +22,17 @@ export default async function Home() {
             <h2 className="font-display text-lg font-bold">Buscar por veículo</h2>
             <VehicleSearch dark />
           </div>
+          <p className="-mt-3 text-sm text-[#BDB9B0]">
+            Tem o filtro na mão e não acha o código? <Link href="/medidas" className="font-semibold text-white">Busque por medidas</Link>.
+          </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-6 pt-14 sm:px-6">
         <h2 className="mb-5 font-display text-2xl font-bold sm:text-3xl">Navegue por tipo de filtro</h2>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
           {types.map(({ position: p, count }) => (
-            <Link
-              key={p}
-              href={`/catalogo/${POSITION_SLUGS[p]}`}
-              className="rounded-xl border border-line p-5 font-semibold no-underline hover:border-brand"
-            >
-              {POSITIONS[p]} <span className="font-normal text-muted">({count})</span>
-            </Link>
+            <TypeCard key={p} position={p} count={count} />
           ))}
         </div>
       </section>
