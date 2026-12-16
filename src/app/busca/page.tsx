@@ -139,7 +139,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
             const items = textHits.filter((h) => h.position === pos);
             if (!items.length) return null;
             return (
-              <details key={pos ?? "outros"} className="group rounded-xl border border-line" open={textHits.length <= 6}>
+              <details key={pos ?? "outros"} className="group rounded-xl border border-line">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                   <span className="font-semibold">{pos ? POSITIONS[pos] : "Outros"}</span>
                   <span className="text-muted">({items.length})</span>
