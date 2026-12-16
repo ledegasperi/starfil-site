@@ -22,3 +22,8 @@ body {
 a {
   text-underline-offset: 3px;
 }
+
+/* Listas e tabelas longas: uma linha sim, outra não, com fundo discreto (pedido do Leandro) */
+.zebra > :nth-child(even) {
+  background-color: #f9f8f5;
+}

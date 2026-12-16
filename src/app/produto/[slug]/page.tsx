@@ -172,8 +172,8 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
                   )}
                   {(comp.length > 0 || orig.length > 0) && (
                     <div className="grid gap-4 sm:grid-cols-2">
-                      {comp.length > 0 && <RefList title="Equivalências" items={comp} />}
-                      {orig.length > 0 && <RefList title="Números originais" items={orig} />}
+                      {comp.length > 0 && <RefList title="Equivalências" items={comp} collapsible={false} />}
+                      {orig.length > 0 && <RefList title="Números originais" items={orig} collapsible={false} />}
                     </div>
                   )}
                   <Link href={`/produto/${k.slug}`} className="self-start text-sm font-semibold text-brand-dark underline">
@@ -189,7 +189,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
       {(competitors.length > 0 || originals.length > 0) && (
         <section aria-labelledby="equiv">
           <h2 id="equiv" className="mb-3 font-display text-2xl font-bold">Equivalências</h2>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid items-start gap-6 sm:grid-cols-2">
             {competitors.length > 0 && (
               <RefList title="Outras marcas" items={competitors} />
             )}
@@ -249,18 +249,35 @@ function Gallery({ images, code }: { images: Data["images"]; code: string }) {
   );
 }
 
-function RefList({ title, items }: { title: string; items: Data["refs"] }) {
+/** Lista de equivalências; recolhível e fechada por padrão (fora do kit, que já é recolhível). */
+function RefList({ title, items, collapsible = true }: { title: string; items: Data["refs"]; collapsible?: boolean }) {
+  const list = (
+    <ul className="zebra divide-y divide-line border-t border-line text-[15px]">
+      {items.map((r) => (
+        <li key={r.id} className="flex justify-between gap-4 px-4 py-2">
+          <span className="text-muted">{r.brand}</span>
+          <span className="font-semibold">{r.code}</span>
+        </li>
+      ))}
+    </ul>
+  );
+  if (!collapsible) {
+    return (
+      <div className="rounded-xl border border-line">
+        <h3 className="px-4 py-2 text-sm font-semibold text-muted">{title}</h3>
+        {list}
+      </div>
+    );
+  }
   return (
-    <div className="rounded-xl border border-line">
-      <h3 className="border-b border-line px-4 py-2 text-sm font-semibold text-muted">{title}</h3>
-      <ul className="divide-y divide-line text-[15px]">
-        {items.map((r) => (
-          <li key={r.id} className="flex justify-between gap-4 px-4 py-2">
-            <span className="text-muted">{r.brand}</span>
-            <span className="font-semibold">{r.code}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <details className="group rounded-xl border border-line">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
+        <h3>
+          {title} <span className="font-normal text-muted">({items.length})</span>
+        </h3>
+        <span aria-hidden className="ml-auto text-muted transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      {list}
+    </details>
   );
 }

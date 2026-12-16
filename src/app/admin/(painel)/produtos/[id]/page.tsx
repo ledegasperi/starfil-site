@@ -207,7 +207,7 @@ export default async function EditarProdutoPage({ params, searchParams }: PagePr
 
       <Section id="aplicacoes" title={`Aplicações (${apps.length})`}>
         {apps.length > 0 && (
-          <ul className="divide-y divide-line rounded-lg border border-line text-[15px]">
+          <ul className="zebra divide-y divide-line rounded-lg border border-line text-[15px]">
             {apps.map((a) => (
               <li key={a.id} className="flex items-center gap-3 px-3 py-2">
                 <span className="min-w-0 flex-1">

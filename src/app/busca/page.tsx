@@ -29,7 +29,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
                 <th className="px-4 py-3 font-semibold">Starfil</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="zebra">
               {results.map(({ input, hits }) => {
                 const exact = hits.filter((h) => h.exact);
                 return (
@@ -149,7 +149,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
                     <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
                   </span>
                 </summary>
-                <ul className="divide-y divide-line border-t border-line">
+                <ul className="zebra divide-y divide-line border-t border-line">
                   {items.map((h) => (
                     <li key={h.productId}>
                       <Link

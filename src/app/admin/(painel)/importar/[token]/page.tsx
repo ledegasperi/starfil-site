@@ -229,7 +229,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
                   <th className="px-3 py-2">Problema</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="zebra">
                 {parsed.issues.slice(0, 300).map((i, idx) => (
                   <tr key={idx} className="border-t border-line">
                     <td className="px-3 py-1.5">{i.sheet}</td>

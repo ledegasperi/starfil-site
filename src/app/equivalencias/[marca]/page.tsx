@@ -48,7 +48,7 @@ export default async function EquivalenciasMarcaPage({ params }: PageProps<"/equ
               <th className="px-4 py-3 font-semibold">Tipo</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="zebra">
             {rows.map((r, i) => (
               <tr key={i} className="border-t border-line">
                 <td className="px-4 py-2 font-semibold">{r.code}</td>

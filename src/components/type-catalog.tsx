@@ -81,7 +81,7 @@ export function TypeCatalog({ rows }: { rows: TypeCatalogRow[] }) {
       {list.length === 0 ? (
         <p className="rounded-xl border border-line p-6 text-muted">Nenhum filtro com essa combinação.</p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="zebra divide-y divide-line rounded-xl border border-line">
           {list.map((p) => (
             <li key={p.slug}>
               <Link

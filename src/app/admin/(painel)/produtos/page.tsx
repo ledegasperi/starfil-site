@@ -54,7 +54,7 @@ export default async function ProdutosAdminPage({ searchParams }: PageProps<"/ad
         {norm ? `${list.length}${list.length === 60 ? "+" : ""} resultado(s) para "${q}"` : "Editados por último"}
       </p>
       {list.length > 0 && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="zebra divide-y divide-line rounded-xl border border-line">
           {list.map((p) => (
             <li key={p.id}>
               <Link href={`/admin/produtos/${p.id}`} className="flex items-baseline gap-4 px-4 py-2.5 no-underline hover:bg-paper">

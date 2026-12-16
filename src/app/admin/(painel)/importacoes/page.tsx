@@ -26,7 +26,7 @@ export default async function ImportacoesPage({ searchParams }: PageProps<"/admi
               <th className="px-4 py-2">Avisos</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="zebra">
             {rows.map(({ imp, user }) => (
               <tr key={imp.id} className="border-t border-line">
                 <td className="px-4 py-2">{imp.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>

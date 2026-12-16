@@ -147,7 +147,8 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                   <tbody>
                     {g.rows.map((r, j) => (
                       <Fragment key={j}>
-                        <tr className="border-t border-line align-top">
+                        {/* Zebra por veículo: a linha "Veja também" acompanha a do veículo */}
+                        <tr className={`border-t border-line align-top ${j % 2 ? "bg-[#f9f8f5]" : ""}`}>
                           <td className="px-4 pt-2 pb-2 font-medium">{r.model}</td>
                           <td className="px-4 py-2">{r.engine ?? "–"}</td>
                           <td className="px-4 py-2 text-muted">{r.version || "–"}</td>
@@ -155,7 +156,7 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                           <td className="px-4 py-2 text-muted">{r.segment}</td>
                         </tr>
                         {r.others.length > 0 && (
-                          <tr>
+                          <tr className={j % 2 ? "bg-[#f9f8f5]" : ""}>
                             <td colSpan={5} className="px-4 pb-2.5 pt-0">
                               <Others list={r.others} />
                             </td>
@@ -166,7 +167,7 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                   </tbody>
                 </table>
                 {/* Celular: cartões */}
-                <ul className="divide-y divide-line border-t border-line md:hidden">
+                <ul className="zebra divide-y divide-line border-t border-line md:hidden">
                   {g.rows.map((r, j) => (
                     <li key={j} className="flex flex-col gap-0.5 px-4 py-3 text-[15px]">
                       <div className="flex items-baseline justify-between gap-3">
