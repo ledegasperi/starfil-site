@@ -11,6 +11,6 @@ if (!src || !out) {
   console.error("Defina IMAGES_SOURCE_DIR (pasta do FTP) e IMAGES_OUTPUT_DIR (imagens otimizadas).");
   process.exit(1);
 }
-const r = await syncImages(src, out);
+const r = await syncImages(src);
 console.log(`Imagens: ${r.files} arquivo(s), ${r.created} nova(s), ${r.updated} alterada(s), ${r.removed} removida(s), ${r.orphans} sem produto.`);
 process.exit(0);

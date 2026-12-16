@@ -238,3 +238,13 @@ export const pendingUploads = pgTable("pending_uploads", {
   data: bytea("data").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Variantes WebP das fotos quando o servidor não tem pasta própria
+ * (homologação na Vercel). Na VPS elas ficam em IMAGES_OUTPUT_DIR.
+ */
+export const imageFiles = pgTable("image_files", {
+  name: text("name").primaryKey(),
+  data: bytea("data").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
