@@ -16,9 +16,6 @@ export default async function Home() {
           <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-[1.05] sm:text-6xl">
             Encontre o filtro certo em segundos.
           </h1>
-          <p className="max-w-2xl text-lg leading-relaxed text-[#D9D6CF]">
-            Digite o código Starfil, o código de outra marca ou o número original da montadora. Ou escolha o veículo.
-          </p>
           <SearchBox />
           <p className="-mt-3 text-sm text-[#BDB9B0]">Vários códigos de uma vez? Separe por vírgula.</p>
           <div className="flex flex-col gap-4 rounded-xl bg-ink-2 p-6">
