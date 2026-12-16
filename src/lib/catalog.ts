@@ -254,6 +254,9 @@ export async function listProductsByPosition(position: Position) {
           where a.product_id = "products"."id" order by 1 limit 4) x)`,
       summary: products.applicationSummary,
       line: products.line,
+      // Montadoras dos números originais (sem a genérica "Montadora")
+      makers: sql<string[] | null>`(select array_agg(distinct r.brand) from ${crossReferences} r
+          where r.product_id = "products"."id" and r.is_original and r.brand <> 'Montadora')`,
     })
     .from(products)
     .where(eq(products.position, position))
