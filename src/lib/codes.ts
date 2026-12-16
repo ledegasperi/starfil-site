@@ -36,7 +36,9 @@ export function splitCodes(input: string): string[] {
 /**
  * Prefixos antigos de código Starfil e o prefixo que vale no site.
  * A planilha de aplicações do site antigo usa FAC204 para o filtro de cabine
- * que a base ABC chama de CAB204 (confirmado veículo a veículo em 16/12/2026).
+ * que a base ABC chama de CAB204 (mesmos veículos, conferido em 16/12/2026).
+ * FAC também é o prefixo da Vox, mas o código Vox do CAB204 é FAC303: o número
+ * do site antigo é o da Starfil. As equivalências Vox vêm da coluna VOX da ABC.
  * Para inverter (mostrar FAC), troque para { CAB: "FAC" }.
  */
 export const STARFIL_PREFIX_ALIASES: Record<string, string> = { FAC: "CAB" };
@@ -53,4 +55,4 @@ export function canonicalStarfilCode(code: string): { code: string; oldCode: str
 }
 
 /** Marca usada nas equivalências para guardar o código antigo da própria Starfil. */
-export const OLD_CODE_BRAND = "Starfil (código antigo)";
+export const OLD_CODE_BRAND = "Código no site antigo";

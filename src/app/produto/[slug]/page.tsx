@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProductBySlug } from "@/lib/catalog";
+import { OLD_CODE_BRAND } from "@/lib/codes";
 import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, STATUS_LABELS } from "@/lib/labels";
 
 export const revalidate = 300;
@@ -37,7 +38,8 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
     list.push(a);
     byManufacturer.set(a.manufacturer, list);
   }
-  const competitors = refs.filter((r) => !r.isOriginal);
+  // O código do site antigo continua na busca, mas não aparece como equivalência.
+  const competitors = refs.filter((r) => !r.isOriginal && r.brand !== OLD_CODE_BRAND);
   const originals = refs.filter((r) => r.isOriginal);
 
   const jsonLd = {
