@@ -43,9 +43,17 @@ export function splitCodes(input: string): string[] {
  */
 export const STARFIL_PREFIX_ALIASES: Record<string, string> = { FAC: "CAB" };
 
+/**
+ * Casos que não seguem a troca de prefixo, conferidos pelos veículos.
+ * FAC811/9 (C3, C4 Cactus, 208, 2008 na planilha antiga) = CAB811 na ABC, linha 326.
+ */
+export const STARFIL_CODE_ALIASES: Record<string, string> = { FAC8119: "CAB811" };
+
 /** Converte um código Starfil para a forma usada no site; devolve também o código antigo, se mudou. */
 export function canonicalStarfilCode(code: string): { code: string; oldCode: string | null } {
   const trimmed = code.trim();
+  const explicit = STARFIL_CODE_ALIASES[normalizeCode(trimmed)];
+  if (explicit) return { code: explicit, oldCode: trimmed };
   const m = trimmed.match(/^([A-Za-z]+)(\d.*)$/);
   if (m) {
     const target = STARFIL_PREFIX_ALIASES[m[1].toUpperCase()];

@@ -78,5 +78,6 @@ test("código CX é ignorado quando existe o código base", () => {
 test("FAC antigo vira CAB", async () => {
   const { canonicalStarfilCode } = await import("@/lib/codes");
   assert.deepEqual(canonicalStarfilCode("FAC204"), { code: "CAB204", oldCode: "FAC204" });
+  assert.deepEqual(canonicalStarfilCode("FAC811/9"), { code: "CAB811", oldCode: "FAC811/9" });
   assert.deepEqual(canonicalStarfilCode("FPL2204"), { code: "FPL2204", oldCode: null });
 });
