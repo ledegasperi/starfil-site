@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Archivo, Inter } from "next/font/google";
+import Image from "next/image";
 import Link from "next/link";
+import logo from "../../public/logo-starfil.png";
 import { SearchBox } from "@/components/search-box";
 import "./globals.css";
 
@@ -26,11 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col font-sans">
         <header className="border-b border-line bg-white">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
-            <Link href="/" className="flex items-center gap-2 no-underline" aria-label="Starfil, página inicial">
-              <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z" fill="#C8102E" />
-              </svg>
-              <span className="font-display text-2xl font-extrabold tracking-wide text-brand">STARFIL</span>
+            <Link href="/" className="flex items-center gap-2 no-underline" aria-label="Starfil, página inicial" title="Página inicial">
+              {/* Logo enviado pelo Leandro (16/12/2026); falta a versão para fundo escuro e o símbolo */}
+              <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-11 w-auto sm:h-14" />
             </Link>
             <nav aria-label="Principal" className="flex flex-wrap gap-5 text-[15px] font-medium">
               {NAV.map((n) => (
