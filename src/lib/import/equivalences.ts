@@ -8,7 +8,7 @@ import type { ImportIssue } from "@/db/schema";
 import { normalizeCode } from "@/lib/codes";
 import type { Position } from "@/lib/labels";
 import type { SheetRows } from "./legacy";
-import { canonicalManufacturer } from "./manufacturers";
+import { canonicalManufacturer, manufacturersInText } from "./manufacturers";
 
 export type EquivProduct = {
   row: number;
@@ -27,7 +27,7 @@ export type EquivResult = {
   /** Códigos que não devem existir como produto próprio (caixas fechadas CX). */
   skippedCodes: string[];
   issues: ImportIssue[];
-  stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number };
+  stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number; originalBrandsInferred: number; originalsWithoutBrand: number };
 };
 
 function plain(s: string): string {
@@ -100,6 +100,51 @@ function titleCase(s: string) {
     .trim();
 }
 
+/** Marca usada quando a ABC traz o número original sem dizer de qual montadora é. */
+export const GENERIC_BRAND = "Montadora";
+
+/** Formatos de número que só uma montadora usa; valem só se o texto de aplicação também a cita. */
+const NUMBER_FORMATS: { brand: string; re: RegExp }[] = [
+  { brand: "Mercedes-Benz", re: /^A\d{9,}$/ },
+  { brand: "Honda", re: /^\d{5}[A-Z0-9]{3}\d{3}$/ },
+  { brand: "John Deere", re: /^(AT|AH|AL|AR|RE|DQ)\d{4,}$/ },
+];
+
+/**
+ * Descobre a montadora dos números originais que vieram sem marca, nesta ordem:
+ * 1. o mesmo número aparece em outra linha da ABC com a marca (uma só);
+ * 2. o texto de aplicação do filtro cita uma montadora só;
+ * 3. o formato do número é de uma montadora citada no texto.
+ * Devolve quantos foram resolvidos.
+ */
+export function inferOriginalBrands(products: EquivProduct[]): number {
+  const known = new Map<string, Set<string>>();
+  for (const p of products)
+    for (const r of p.refs)
+      if (r.isOriginal && r.brand !== GENERIC_BRAND) {
+        const k = normalizeCode(r.code);
+        known.set(k, (known.get(k) ?? new Set()).add(r.brand));
+      }
+  let resolved = 0;
+  for (const p of products) {
+    const inText = manufacturersInText(p.applicationSummary ?? "");
+    for (const r of p.refs) {
+      if (!r.isOriginal || r.brand !== GENERIC_BRAND) continue;
+      const norm = normalizeCode(r.code);
+      const same = known.get(norm);
+      let brand: string | undefined;
+      if (same?.size === 1) brand = [...same][0];
+      else if (inText.size === 1) brand = [...inText][0];
+      else brand = NUMBER_FORMATS.find((f) => f.re.test(norm) && inText.has(f.brand))?.brand;
+      if (brand) {
+        r.brand = brand;
+        resolved++;
+      }
+    }
+  }
+  return resolved;
+}
+
 /**
  * "Citroen : 144499 Fiat : 1310636080 1310636 Peugeot : 1444A0" →
  * [{Citroen,144499}, {Fiat,1310636080}, {Fiat,1310636}, {Peugeot,1444A0}]
@@ -109,6 +154,7 @@ export function parseOriginals(text: string): { brand: string; code: string }[] 
   const re = /([\p{L}][\p{L} .&-]*?)\s*:\s*([^:]*?)(?=\s+[\p{L}][\p{L} .&-]*?\s*:|$)/gu;
   for (const m of text.matchAll(re)) {
     const brand = canonicalManufacturer(m[1].replace(/\s+/g, " "));
+    if (brand === "Filtro") continue; // "Filtro : FPE4327 SEGURANÇA" é anotação, não número original
     const raw = m[2].replace(/[,;]+\s*$/, "").trim();
     if (!raw) continue;
     let parts = raw.split(/\s*[,;/\n]\s*/).filter(Boolean);
@@ -122,7 +168,7 @@ export function parseOriginals(text: string): { brand: string; code: string }[] 
   if (out.length === 0 && text.trim()) {
     // Sem "Marca :" — às vezes a marca vem colada ("FORD WD5T9601A"), às vezes não vem.
     const m = text.trim().match(/^([\p{L}]{3,}(?: [\p{L}]{3,})?)\s+(.*\d.*)$/u);
-    const brand = m ? canonicalManufacturer(m[1]) : "Montadora";
+    const brand = m ? canonicalManufacturer(m[1]) : GENERIC_BRAND;
     const rest = m ? m[2] : text.trim();
     for (const code of rest.split(/[\s,;/]+/).filter((c) => normalizeCode(c).length >= 3)) out.push({ brand, code });
   }
@@ -222,9 +268,6 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       const original = get("original");
       if (original) {
         const parsed = parseOriginals(original);
-        if (parsed.some((o) => o.brand === "Montadora")) {
-          issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Número original sem a marca da montadora: "${original}"` });
-        }
         parsed.forEach((o) => refs.push({ ...o, isOriginal: true }));
       }
       cols.forEach((c, idx) => {
@@ -253,6 +296,19 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
 
   for (const { base, refs } of cxRefs) byCode.get(base)?.refs.push(...refs);
 
+  const inferred = inferOriginalBrands([...byCode.values()]);
+  for (const p of byCode.values()) {
+    const missing = p.refs.filter((x) => x.isOriginal && x.brand === GENERIC_BRAND);
+    if (missing.length) {
+      issues.push({
+        sheet: p.sheet,
+        row: p.row,
+        level: "aviso",
+        message: `Número original sem a marca da montadora: "${missing.map((x) => x.code).join(" ")}"`,
+      });
+    }
+  }
+
   // Remove equivalências repetidas no mesmo produto
   for (const p of byCode.values()) {
     const seen = new Set<string>();
@@ -276,6 +332,8 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       competitorRefs: all.filter((x) => !x.isOriginal).length,
       originalRefs: all.filter((x) => x.isOriginal).length,
       brands: new Set(all.filter((x) => !x.isOriginal).map((x) => x.brand)).size,
+      originalBrandsInferred: inferred,
+      originalsWithoutBrand: all.filter((x) => x.isOriginal && x.brand === GENERIC_BRAND).length,
     },
   };
 }

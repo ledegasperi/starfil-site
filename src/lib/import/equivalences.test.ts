@@ -81,3 +81,20 @@ test("FAC antigo vira CAB", async () => {
   assert.deepEqual(canonicalStarfilCode("FAC811/9"), { code: "CAB811", oldCode: "FAC811/9" });
   assert.deepEqual(canonicalStarfilCode("FPL2204"), { code: "FPL2204", oldCode: null });
 });
+
+test("descobre a montadora do número original sem marca", async () => {
+  const { inferOriginalBrands } = await import("./equivalences");
+  const mk = (code: string, summary: string, refs: { brand: string; code: string }[]) => ({
+    row: 1, sheet: "S", code, line: null, position: null, typeLabel: null, packQty: null,
+    applicationSummary: summary, refs: refs.map((r) => ({ ...r, isOriginal: true })),
+  });
+  const products = [
+    mk("A1", "SCANIA 124, VOLVO FH", [{ brand: "Scania", code: "1869993" }]),
+    mk("A2", "SCANIA E VOLVO", [{ brand: "Montadora", code: "1869993" }]),
+    mk("A3", "TOYOTA COROLLA, HILUX", [{ brand: "Montadora", code: "8713902150" }]),
+    mk("A4", "MB : Sprinter, VW Crafter", [{ brand: "Montadora", code: "A6510901552" }]),
+    mk("A5", "CITROEN C3 E PEUGEOT 208", [{ brand: "Montadora", code: "9835123980" }]),
+  ];
+  assert.equal(inferOriginalBrands(products), 3);
+  assert.deepEqual(products.map((p) => p.refs[0].brand), ["Scania", "Scania", "Toyota", "Mercedes-Benz", "Montadora"]);
+});
