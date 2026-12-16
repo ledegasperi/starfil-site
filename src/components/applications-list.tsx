@@ -39,7 +39,7 @@ function Others({ list }: { list: OtherFilter[] }) {
   if (!list.length) return null;
   return (
     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-      <span className="text-muted">Veja também:</span>
+      <span className="text-muted">Filtros compatíveis:</span>
       {list.map((o) => (
         <OtherCode key={o.slug + o.type} f={o} />
       ))}
@@ -147,7 +147,7 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                   <tbody>
                     {g.rows.map((r, j) => (
                       <Fragment key={j}>
-                        {/* Zebra por veículo: a linha "Veja também" acompanha a do veículo */}
+                        {/* Zebra por veículo: a linha "Filtros compatíveis" acompanha a do veículo */}
                         <tr className={`border-t border-line align-top ${j % 2 ? "bg-[#f9f8f5]" : ""}`}>
                           <td className="px-4 pt-2 pb-2 font-medium">{r.model}</td>
                           <td className="px-4 py-2">{r.engine ?? "–"}</td>
