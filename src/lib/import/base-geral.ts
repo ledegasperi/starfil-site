@@ -63,6 +63,7 @@ export function segmentFromApplicationType(type: string, vehicleText: string): S
   const t = plain(type).replace(/[^A-Z ]/g, "");
   const v = plain(vehicleText);
   if (t.startsWith("IND")) return "industrial";
+  if (t.startsWith("MOTO")) return "moto";
   if (t.startsWith("TR")) return /COLHE|COLHED/.test(v) ? "colheitadeira" : "trator";
   if (/^C(A|M)[A-Z]*N/.test(t) && t.includes("ONIBUS")) return /ONIBUS|\bBUS\b/.test(v) ? "onibus" : "caminhao";
   if (t.startsWith("LEVE") || t.startsWith("COMERCI")) return "auto";

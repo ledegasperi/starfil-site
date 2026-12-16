@@ -75,6 +75,11 @@ const SHEET_SEGMENTS: Record<string, Segment> = {
   TRATORES: "trator",
   COLHEITADEIRA: "colheitadeira",
   COLHEITADEIRAS: "colheitadeira",
+  MOTO: "moto",
+  MOTOS: "moto",
+  MOTOCICLETA: "moto",
+  MOTOCICLETAS: "moto",
+  INDUSTRIAL: "industrial",
 };
 
 const UNKNOWN_MANUFACTURER = "Não informada";

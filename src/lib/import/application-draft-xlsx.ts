@@ -37,7 +37,7 @@ const POSITION_COL: Record<Position, string> = {
   separador_ar_oleo: "",
 };
 
-const SHEETS: DraftSheet[] = ["AUTO", "CAMINHÃO", "ONIBUS", "TRATOR", "COLHEITADEIRA", "OUTROS"];
+const SHEETS: DraftSheet[] = ["AUTO", "MOTO", "CAMINHÃO", "ONIBUS", "TRATOR", "COLHEITADEIRA", "OUTROS"];
 
 /** Planilha no formato da planilha-modelo, pronta para a Starfil revisar e importar como complemento. */
 export async function buildDraftWorkbook(rows: DraftRow[], productCount: number): Promise<Buffer> {
@@ -55,7 +55,7 @@ export async function buildDraftWorkbook(rows: DraftRow[], productCount: number)
     "2. Preencha ANO DE e ATÉ (a ABC quase não traz anos). ATÉ vazio ou > significa 'até hoje'.",
     "3. A coluna CONFERIR diz o que chamou atenção em cada linha. TEXTO DA ABC mostra o texto original. As duas são ignoradas na importação.",
     "4. Mova para a aba certa a linha que estiver no segmento errado (ex.: um trator na aba CAMINHÃO).",
-    "5. A aba OUTROS tem máquinas, geradores e linha industrial. O site ainda não tem segmento para eles, e ela não é importada.",
+    "5. A aba MOTO vai para a linha Motocicletas. A aba OUTROS tem máquinas, geradores e linha industrial. O site ainda não tem segmento para eles, e ela não é importada.",
     "",
     "Para importar: no admin, Importar planilha, envie este arquivo e escolha 'Complemento: só os filtros desta planilha'.",
     "Assim as aplicações dos filtros que já estão no site não são apagadas.",

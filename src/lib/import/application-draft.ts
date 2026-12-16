@@ -8,7 +8,7 @@
 import type { Position } from "@/lib/labels";
 import { splitManufacturerPrefix } from "./manufacturers";
 
-export type DraftSheet = "AUTO" | "CAMINHÃO" | "ONIBUS" | "TRATOR" | "COLHEITADEIRA" | "OUTROS";
+export type DraftSheet = "AUTO" | "MOTO" | "CAMINHÃO" | "ONIBUS" | "TRATOR" | "COLHEITADEIRA" | "OUTROS";
 
 export type DraftRow = {
   sheet: DraftSheet;
@@ -49,7 +49,8 @@ export function guessSheet(line: string | null, text: string): DraftSheet {
   if (/COLHEITADEIRA|COLHEDORA|COLHEDEIRA/.test(t)) return "COLHEITADEIRA";
   if (/\bTRATOR|\bTRATORES\b/.test(t)) return "TRATOR";
   if (/\bONIBUS\b|\bMICRO-?ONIBUS\b|\bVOLARE\b|\bMARCOPOLO\b/.test(t)) return "ONIBUS";
-  if (l.startsWith("LEVE") || l.startsWith("MOTO")) return "AUTO";
+  if (l.startsWith("MOTO")) return "MOTO";
+  if (l.startsWith("LEVE")) return "AUTO";
   if (l.startsWith("PESADA")) return "CAMINHÃO";
   return "OUTROS";
 }

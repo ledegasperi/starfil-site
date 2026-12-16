@@ -5,6 +5,7 @@ export const SEGMENTS = {
   trator: "Tratores",
   colheitadeira: "Colheitadeiras",
   industrial: "Industrial e construção",
+  moto: "Motocicletas",
 } as const;
 
 export type Segment = keyof typeof SEGMENTS;
