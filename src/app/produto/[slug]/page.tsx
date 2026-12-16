@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ApplicationsList } from "@/components/applications-list";
 import { getProductBySlug } from "@/lib/catalog";
 import { OLD_CODE_BRAND } from "@/lib/codes";
 import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, STATUS_LABELS } from "@/lib/labels";
@@ -187,38 +188,20 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
           ) : (
             <p className="text-muted">Nenhuma aplicação cadastrada.</p>
           ))}
-        <div className="flex flex-col gap-6">
-          {[...byManufacturer].map(([mfr, list]) => (
-            <div key={mfr}>
-              <h3 className="mb-2 font-semibold">{mfr}</h3>
-              <div className="overflow-x-auto rounded-xl border border-line">
-                <table className="w-full min-w-[640px] table-fixed text-left text-[15px]">
-                  <colgroup><col className="w-[18%]" /><col className="w-[20%]" /><col /><col className="w-[16%]" /><col className="w-[13%]" /></colgroup>
-                  <thead className="bg-paper text-sm text-muted">
-                    <tr>
-                      <th className="px-4 py-2 font-semibold">Modelo</th>
-                      <th className="px-4 py-2 font-semibold">Motor</th>
-                      <th className="px-4 py-2 font-semibold">Versão</th>
-                      <th className="px-4 py-2 font-semibold">Anos</th>
-                      <th className="px-4 py-2 font-semibold">Linha</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((a, i) => (
-                      <tr key={i} className="border-t border-line align-top">
-                        <td className="px-4 py-2 font-medium">{a.model}</td>
-                        <td className="px-4 py-2">{a.engine ?? "–"}</td>
-                        <td className="px-4 py-2 text-muted">{[a.version, a.fuel].filter(Boolean).join(" · ") || "–"}</td>
-                        <td className="whitespace-nowrap px-4 py-2">{formatYearRange(a.yearFrom, a.monthFrom, a.yearTo, a.monthTo)}</td>
-                        <td className="px-4 py-2 text-muted">{SEGMENTS[a.segment]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ))}
-        </div>
+        {applications.length > 0 && (
+          <ApplicationsList
+            groups={[...byManufacturer].map(([manufacturer, list]) => ({
+              manufacturer,
+              rows: list.map((a) => ({
+                model: a.model,
+                engine: a.engine,
+                version: [a.version, a.fuel].filter(Boolean).join(" · "),
+                years: formatYearRange(a.yearFrom, a.monthFrom, a.yearTo, a.monthTo),
+                segment: SEGMENTS[a.segment],
+              })),
+            }))}
+          />
+        )}
       </section>
     </div>
   );

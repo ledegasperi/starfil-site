@@ -6,9 +6,9 @@ import "dotenv/config";
 import { syncImages } from "@/lib/images/sync";
 
 const src = process.env.IMAGES_SOURCE_DIR;
-const out = process.env.IMAGES_OUTPUT_DIR;
-if (!src || !out) {
-  console.error("Defina IMAGES_SOURCE_DIR (pasta do FTP) e IMAGES_OUTPUT_DIR (imagens otimizadas).");
+// IMAGES_OUTPUT_DIR (pasta das imagens otimizadas) é opcional: sem ela, vão para o banco.
+if (!src) {
+  console.error("Defina IMAGES_SOURCE_DIR (pasta do FTP).");
   process.exit(1);
 }
 const r = await syncImages(src);

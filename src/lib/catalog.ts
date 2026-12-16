@@ -350,6 +350,7 @@ export async function findVehicles(f: VehicleFilter, limit = 200) {
       code: products.code,
       slug: products.slug,
       status: products.status,
+      image: sql<string | null>`(select i.hash from ${productImages} i where i.product_id = ${products.id} and i.kind = 'foto' order by i.sort limit 1)`,
     })
     .from(vehicles)
     .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
@@ -359,14 +360,14 @@ export async function findVehicles(f: VehicleFilter, limit = 200) {
     .orderBy(asc(manufacturers.name), asc(vehicles.model), asc(vehicles.engine), asc(vehicles.yearFrom), asc(vehicles.id))
     .limit(limit * 8);
 
-  type V = Omit<(typeof rows)[number], "position" | "code" | "slug" | "status"> & {
-    filters: { position: Position; code: string; slug: string; status: string }[];
+  type V = Omit<(typeof rows)[number], "position" | "code" | "slug" | "status" | "image"> & {
+    filters: { position: Position; code: string; slug: string; status: string; image: string | null }[];
   };
   const byId = new Map<number, V>();
   for (const r of rows) {
-    const { position, code, slug, status, ...v } = r;
+    const { position, code, slug, status, image, ...v } = r;
     const entry = byId.get(v.vehicleId) ?? { ...v, filters: [] };
-    if (position && code && slug && status) entry.filters.push({ position, code, slug, status });
+    if (position && code && slug && status) entry.filters.push({ position, code, slug, status, image });
     byId.set(v.vehicleId, entry);
   }
   return [...byId.values()].slice(0, limit);
