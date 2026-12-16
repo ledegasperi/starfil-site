@@ -99,6 +99,8 @@ export type TextMatch = {
   summary: string | null;
   /** Veículo cadastrado que casou com a busca, quando houver. */
   vehicle: string | null;
+  /** Hash da foto principal, para a prévia ao passar o mouse. */
+  image: string | null;
 };
 
 /** Palavras da busca, sem acento e em minúsculas, prontas para regex do Postgres. */
@@ -137,8 +139,10 @@ export async function searchApplicationText(input: string, limit = 30): Promise<
     status: string;
     summary: string | null;
     vehicle: string | null;
+    image: string | null;
   }>(sql`
     select p.id as product_id, p.code, p.slug, p.position, p.status,
+      (select i.hash from ${productImages} i where i.product_id = p.id and i.kind = 'foto' order by i.sort limit 1) as image,
       case when ${all(summaryText)} then p.application_summary end as summary,
       (select m.name || ' ' || v.model || coalesce(' ' || v.engine, '')
          from ${applications} a
@@ -162,6 +166,7 @@ export async function searchApplicationText(input: string, limit = 30): Promise<
     slug: r.slug,
     position: r.position,
     status: r.status,
+    image: r.image,
     summary: r.summary,
     vehicle: r.vehicle,
   }));
@@ -261,6 +266,7 @@ export async function listProductsByPosition(position: Position) {
           where a.product_id = "products"."id" order by 1 limit 4) x)`,
       summary: products.applicationSummary,
       line: products.line,
+      image: sql<string | null>`(select i.hash from ${productImages} i where i.product_id = "products"."id" and i.kind = 'foto' order by i.sort limit 1)`,
       // Montadoras dos números originais (sem a genérica "Montadora"); o kit
       // usa as dos filtros que o compõem
       makers: sql<string[] | null>`(select array_agg(distinct r.brand) from ${crossReferences} r

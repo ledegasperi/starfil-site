@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { PhotoHover } from "./photo-hover";
 
 export type TypeCatalogRow = {
   code: string;
@@ -10,6 +11,7 @@ export type TypeCatalogRow = {
   text: string;
   line: string | null;
   makers: string[];
+  image: string | null;
 };
 
 const selectCls = "h-11 min-w-48 rounded-lg border border-line bg-white px-3 text-[15px] text-ink";
@@ -88,7 +90,9 @@ export function TypeCatalog({ rows }: { rows: TypeCatalogRow[] }) {
                 href={`/produto/${p.slug}`}
                 className={`flex items-baseline gap-4 px-4 py-2.5 no-underline hover:bg-paper ${p.status === "fora_de_linha" ? "text-muted" : ""}`}
               >
-                <span className="w-28 shrink-0 font-display text-[17px] font-bold">{p.code}</span>
+                <PhotoHover image={p.image} className="w-28 shrink-0 font-display text-[17px] font-bold">
+                  {p.code}
+                </PhotoHover>
                 <span className="min-w-0 flex-1 truncate text-sm text-muted">{p.text}</span>
                 <span className="hidden w-44 shrink-0 text-center text-sm text-muted sm:inline">
                   {p.line ? `Linha ${p.line}` : ""}

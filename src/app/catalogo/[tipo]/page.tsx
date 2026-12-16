@@ -24,6 +24,7 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
     status: p.status,
     text: p.sample ?? p.summary ?? "",
     line: p.line || null,
+    image: p.image,
     makers: [
       ...new Set(
         (p.makers ?? []).map((m) => {

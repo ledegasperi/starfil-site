@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
+import { PhotoHover } from "./photo-hover";
 
 export type OtherFilter = { code: string; slug: string; type: string; image: string | null };
 export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string; others: OtherFilter[] };
@@ -11,26 +12,13 @@ function plain(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Código com prévia da foto ao passar o mouse (a foto só carrega nessa hora). */
 function OtherCode({ f }: { f: OtherFilter }) {
-  const [hover, setHover] = useState(false);
   return (
-    <span className="relative" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <PhotoHover image={f.image} caption={f.type}>
       <Link href={`/produto/${f.slug}`} title={`${f.type} ${f.code}`} className="font-semibold no-underline hover:underline">
         {f.code}
       </Link>
-      {hover && (
-        <span className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 flex w-36 flex-col items-center gap-1 rounded-lg border border-line bg-white p-2 shadow-lg">
-          {f.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={`/img/${f.image}-thumb.webp`} alt="" className="h-24 w-full object-contain" />
-          ) : (
-            <span className="flex h-16 w-full items-center justify-center rounded bg-paper text-xs text-muted">Foto em breve</span>
-          )}
-          <span className="text-center text-xs text-muted">{f.type}</span>
-        </span>
-      )}
-    </span>
+    </PhotoHover>
   );
 }
 

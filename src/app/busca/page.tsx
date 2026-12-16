@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PhotoHover } from "@/components/photo-hover";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProductChip } from "@/components/product-chip";
@@ -156,7 +157,9 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
                         href={`/produto/${h.slug}`}
                         className="flex items-baseline gap-4 px-4 py-2.5 no-underline hover:bg-paper"
                       >
-                        <span className="w-28 shrink-0 font-display text-[17px] font-bold">{h.code}</span>
+                        <PhotoHover image={h.image} className="w-28 shrink-0 font-display text-[17px] font-bold">
+                          {h.code}
+                        </PhotoHover>
                         <span className="min-w-0 truncate text-sm text-muted">{h.vehicle ?? h.summary}</span>
                       </Link>
                     </li>
