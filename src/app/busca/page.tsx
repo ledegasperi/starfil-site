@@ -3,11 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProductChip } from "@/components/product-chip";
 import { SearchBox } from "@/components/search-box";
-import { searchCode } from "@/lib/catalog";
+import { searchApplicationText, searchCode } from "@/lib/catalog";
 import { splitCodes } from "@/lib/codes";
 import { POSITIONS } from "@/lib/labels";
 
-export const metadata: Metadata = { title: "Busca por código", robots: { index: false } };
+export const metadata: Metadata = { title: "Busca", robots: { index: false } };
 
 export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   const raw = (await searchParams).q;
@@ -52,22 +52,26 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
     );
   }
 
-  const hits = q ? await searchCode(q) : [];
+  const [hits, textHits] = q ? await Promise.all([searchCode(q), searchApplicationText(q)]) : [[], []];
   const exact = hits.filter((h) => h.exact);
   if (exact.length === 1) redirect(`/produto/${exact[0].slug}`);
+  // Um texto como "C3 1.2" vira o código "C312" e acha códigos parecidos sem sentido:
+  // quando o texto de aplicação acha algo, mostra só os códigos que casaram de verdade.
+  const codeHits = textHits.length ? hits.filter((h) => h.partial) : hits;
+  const found = codeHits.length + textHits.length > 0;
 
   return (
     <Shell q={q}>
       <h1 className="font-display text-2xl font-bold">
-        {q ? (hits.length ? `Resultados para “${q}”` : `Nada encontrado para “${q}”`) : "Busca por código"}
+        {q ? (found ? `Resultados para “${q}”` : `Nada encontrado para “${q}”`) : "Busca por código"}
       </h1>
-      {q && !hits.length && (
+      {q && !found && (
         <p className="text-muted">
           Confira o código ou <Link href="/veiculos" className="text-brand-dark underline">busque pelo veículo</Link>.
         </p>
       )}
       <ul className="grid gap-3 sm:grid-cols-2">
-        {hits.map((h) => (
+        {codeHits.map((h) => (
           <li key={h.productId}>
             <Link href={`/produto/${h.slug}`} className="flex flex-col gap-1 rounded-xl border border-line p-4 no-underline hover:border-brand">
               <span className="text-xs font-semibold uppercase tracking-wider text-brand-dark">
@@ -83,6 +87,24 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
           </li>
         ))}
       </ul>
+      {textHits.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="font-display text-lg font-bold">Filtros com aplicação em “{q}”</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {textHits.map((h) => (
+              <li key={h.productId}>
+                <Link href={`/produto/${h.slug}`} className="flex flex-col gap-1 rounded-xl border border-line p-4 no-underline hover:border-brand">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-brand-dark">
+                    {h.position ? POSITIONS[h.position] : "Filtro"}
+                  </span>
+                  <span className="font-display text-xl font-bold">{h.code}</span>
+                  <span className="line-clamp-2 text-sm text-muted">{h.vehicle ?? h.summary}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </Shell>
   );
 }

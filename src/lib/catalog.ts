@@ -23,6 +23,8 @@ export type CodeMatch = {
   matchedCode: string;
   matchedBrand: string | null; // null = código Starfil
   exact: boolean;
+  /** Casou por "começa com" ou "contém", não só por semelhança. */
+  partial: boolean;
 };
 
 /**
@@ -74,7 +76,86 @@ export async function searchCode(input: string, limit = 20): Promise<CodeMatch[]
       matchedCode: r.matched_code,
       matchedBrand: r.matched_brand,
       exact: r.rank >= 3,
+      partial: r.rank >= 1,
     }));
+}
+
+export type TextMatch = {
+  productId: number;
+  code: string;
+  slug: string;
+  position: Position | null;
+  status: string;
+  /** Texto de aplicação da base ABC, quando a busca casou com ele. */
+  summary: string | null;
+  /** Veículo cadastrado que casou com a busca, quando houver. */
+  vehicle: string | null;
+};
+
+/** Palavras da busca, sem acento e em minúsculas, prontas para regex do Postgres. */
+export function textTokens(input: string): string[] {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/[\s,;:()]+/)
+    .map((t) => t.replace(/^[.\-/]+|[.\-/]+$/g, ""))
+    .filter((t) => t.length > 0 && /[a-z0-9]/.test(t))
+    .slice(0, 8)
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+}
+
+/**
+ * Busca por texto de aplicação ("C3 1.2", "Scania 124"): casa todas as palavras
+ * no texto livre da base ABC ou num veículo cadastrado (montadora, modelo, motor).
+ * Serve para os filtros que ainda não têm aplicação estruturada.
+ */
+export async function searchApplicationText(input: string, limit = 30): Promise<TextMatch[]> {
+  const tokens = textTokens(input);
+  if (!tokens.length || !tokens.some((t) => /[a-z]/.test(t))) return [];
+  const all = (expr: ReturnType<typeof sql>) =>
+    sql.join(
+      tokens.map((t) => sql`${expr} ~ ${"\\m" + t + "\\M"}`),
+      sql` and `,
+    );
+  const summaryText = sql`unaccent(lower(coalesce(p.application_summary, '')))`;
+  const vehicleText = sql`unaccent(lower(m.name || ' ' || v.model || ' ' || coalesce(v.engine, '') || ' ' || coalesce(v.version, '')))`;
+  const rows = await db.execute<{
+    product_id: number;
+    code: string;
+    slug: string;
+    position: Position | null;
+    status: string;
+    summary: string | null;
+    vehicle: string | null;
+  }>(sql`
+    select p.id as product_id, p.code, p.slug, p.position, p.status,
+      case when ${all(summaryText)} then p.application_summary end as summary,
+      (select m.name || ' ' || v.model || coalesce(' ' || v.engine, '')
+         from ${applications} a
+         join ${vehicles} v on v.id = a.vehicle_id
+         join ${manufacturers} m on m.id = v.manufacturer_id
+        where a.product_id = p.id and ${all(vehicleText)}
+        limit 1) as vehicle
+    from ${products} p
+    where ${all(summaryText)}
+       or exists (
+         select 1 from ${applications} a
+         join ${vehicles} v on v.id = a.vehicle_id
+         join ${manufacturers} m on m.id = v.manufacturer_id
+        where a.product_id = p.id and ${all(vehicleText)})
+    order by p.code
+    limit ${limit}
+  `);
+  return [...rows].map((r) => ({
+    productId: r.product_id,
+    code: r.code,
+    slug: r.slug,
+    position: r.position,
+    status: r.status,
+    summary: r.summary,
+    vehicle: r.vehicle,
+  }));
 }
 
 export async function getProductBySlug(slug: string) {

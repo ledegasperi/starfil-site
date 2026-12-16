@@ -9,7 +9,7 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
           name="q"
           type="search"
           defaultValue={defaultValue}
-          placeholder="Código Starfil ou de outra marca"
+          placeholder="Código ou veículo (ex.: C3 1.2)"
           className="h-11 min-w-0 flex-1 rounded-lg border border-line px-3 text-[15px] outline-none focus:border-brand"
         />
         <button type="submit" className="h-11 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-brand">
@@ -26,7 +26,7 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
         name="q"
         type="search"
         defaultValue={defaultValue}
-        placeholder="Ex.: FPL2204, HU816/2X, 55231651"
+        placeholder="Ex.: FPL2204, HU816/2X, Scania 124"
         className="h-15 min-w-0 flex-[1_1_380px] rounded-xl border-2 border-accent bg-white px-5 text-lg text-ink outline-none"
       />
       <button type="submit" className="h-15 rounded-xl bg-brand px-8 text-[17px] font-semibold text-white hover:bg-brand-dark">
