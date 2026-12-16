@@ -396,7 +396,48 @@ export async function findVehicles(f: VehicleFilter, limit = 200) {
     if (position && code && slug && status) entry.filters.push({ position, code, slug, status, image });
     byId.set(v.vehicleId, entry);
   }
-  return [...byId.values()].slice(0, limit);
+  return mergeGenericVersions([...byId.values()]).slice(0, limit);
+}
+
+/**
+ * O mesmo veículo pode vir em duas linhas: uma sem versão (ex.: só o filtro de
+ * cabine) e outra com versão ("Mecânico", com ar e combustível). O filtro da
+ * linha sem versão vale para todas as versões: entra no cartão de cada versão
+ * (só nos tipos que ela ainda não tem) e o cartão sem versão some.
+ */
+export function mergeGenericVersions<
+  V extends {
+    segment: string;
+    manufacturer: string;
+    model: string;
+    engine: string | null;
+    version: string | null;
+    fuel: string | null;
+    yearFrom: number | null;
+    monthFrom: number | null;
+    yearTo: number | null;
+    monthTo: number | null;
+    filters: { position: Position; code: string }[];
+  },
+>(list: V[]): V[] {
+  const norm = (x: string | null) => (x ?? "").trim().toLowerCase();
+  const key = (v: V) => [v.segment, norm(v.manufacturer), norm(v.model), norm(v.engine), v.yearFrom, v.monthFrom, v.yearTo, v.monthTo].join("|");
+  const groups = new Map<string, V[]>();
+  for (const v of list) groups.set(key(v), [...(groups.get(key(v)) ?? []), v]);
+  const drop = new Set<V>();
+  for (const g of groups.values()) {
+    const generic = g.filter((v) => !norm(v.version) && !norm(v.fuel));
+    const specific = g.filter((v) => !generic.includes(v));
+    if (!generic.length || !specific.length) continue;
+    for (const gen of generic) {
+      for (const sp of specific) {
+        const have = new Set(sp.filters.map((f) => f.position));
+        for (const f of gen.filters) if (!have.has(f.position) && !sp.filters.some((x) => x.code === f.code)) sp.filters.push(f);
+      }
+      drop.add(gen);
+    }
+  }
+  return list.filter((v) => !drop.has(v));
 }
 
 export async function catalogStats() {
