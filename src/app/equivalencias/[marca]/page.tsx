@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
@@ -37,6 +38,7 @@ export default async function EquivalenciasMarcaPage({ params }: PageProps<"/equ
   const brand = rows[0].brand;
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <BackHome />
       <h1 className="font-display text-3xl font-bold">Equivalências {brand} x Starfil</h1>
       <p className="text-muted">{rows.length} códigos {brand} com filtro Starfil correspondente.</p>
       <div className="overflow-x-auto rounded-xl border border-line">

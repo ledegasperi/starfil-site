@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { SEGMENTS, type Segment } from "@/lib/labels";
 
 export type Options = {
@@ -39,6 +39,8 @@ export function VehicleSearch({
   const [v, setV] = useState<VehicleSearchValue>({ segmento: "auto", ...initial });
   const [opts, setOpts] = useState<Options>(initialOptions ?? EMPTY);
   const [pending, startTransition] = useTransition();
+  const [needMaker, setNeedMaker] = useState(false);
+  const makerRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -59,10 +61,17 @@ export function VehicleSearch({
     const next: VehicleSearchValue = { ...v, [key]: value || undefined };
     for (const k of order.slice(order.indexOf(key) + 1)) next[k] = undefined;
     setV(next);
+    if (next.montadora) setNeedMaker(false);
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    // Só a linha não basta: fica na mesma tela e pede a montadora
+    if (!v.montadora) {
+      setNeedMaker(true);
+      makerRef.current?.focus();
+      return;
+    }
     const p = new URLSearchParams();
     for (const [k, val] of Object.entries(v)) if (val) p.set(k, val);
     startTransition(() => router.push(`/veiculos?${p}`));
@@ -83,8 +92,15 @@ export function VehicleSearch({
       </label>
       <label className={labelCls}>
         Montadora
-        <select className={selectCls} value={v.montadora ?? ""} onChange={(e) => set("montadora", e.target.value)}>
-          <option value="">Todas</option>
+        <select
+          ref={makerRef}
+          className={`${selectCls} ${needMaker ? "border-2 border-brand ring-2 ring-brand/30" : ""}`}
+          value={v.montadora ?? ""}
+          aria-invalid={needMaker || undefined}
+          aria-describedby={needMaker ? "vs-need-maker" : undefined}
+          onChange={(e) => set("montadora", e.target.value)}
+        >
+          <option value="">Selecione</option>
           {opts.manufacturers.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
           ))}
@@ -124,6 +140,11 @@ export function VehicleSearch({
       >
         {pending ? "Buscando…" : "Ver filtros"}
       </button>
+      {needMaker && (
+        <p id="vs-need-maker" role="alert" className={`col-span-full -mt-1 text-sm font-semibold ${dark ? "text-accent" : "text-brand"}`}>
+          Selecione a montadora para ver os filtros.
+        </p>
+      )}
     </form>
   );
 }

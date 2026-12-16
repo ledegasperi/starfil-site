@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import { PhotoHover } from "@/components/photo-hover";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -177,6 +178,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
 function Shell({ q, children }: { q: string; children: React.ReactNode }) {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <BackHome />
       <SearchBox compact defaultValue={q} />
       {children}
     </div>

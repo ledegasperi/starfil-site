@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import Link from "next/link";
 import { PhotoHover } from "@/components/photo-hover";
 import { POSITIONS, type Position } from "@/lib/labels";
@@ -34,6 +35,7 @@ export default async function MedidasPage({ searchParams }: PageProps<"/medidas"
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <BackHome />
       <div className="flex flex-col gap-2">
         <h1 className="font-display text-3xl font-bold">Busca por medidas</h1>
         <p className="text-muted">Tem o filtro na mão? Preencha só as medidas que conseguir tirar. As medidas são em milímetros.</p>

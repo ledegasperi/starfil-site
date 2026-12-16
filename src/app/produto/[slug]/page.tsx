@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationsList } from "@/components/applications-list";
@@ -57,6 +58,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">
+      <BackHome />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <nav aria-label="Trilha" className="text-sm text-muted">
         <Link href="/">Início</Link> ›{" "}

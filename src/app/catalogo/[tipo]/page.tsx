@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { listProductsByPosition } from "@/lib/catalog";
@@ -37,6 +38,7 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
   }));
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
+      <BackHome />
       <nav aria-label="Trilha" className="text-sm text-muted">
         <Link href="/">Início</Link> › <Link href="/catalogo">Catálogo</Link> › <span className="text-ink">{POSITIONS[pos]}</span>
       </nav>

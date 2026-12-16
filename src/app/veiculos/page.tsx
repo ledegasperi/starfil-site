@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BackHome } from "@/components/back-home";
 import Link from "next/link";
 import { CopyCodes } from "@/components/copy-codes";
 import { VehicleSearch } from "@/components/vehicle-search";
@@ -43,6 +44,7 @@ export default async function VeiculosPage({ searchParams }: PageProps<"/veiculo
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
+      <BackHome />
       <div className="flex flex-col gap-4">
         <h1 className="font-display text-3xl font-bold">Buscar por veículo</h1>
         <VehicleSearch initial={{ segmento, montadora, modelo, ano, motor }} initialOptions={options} />
