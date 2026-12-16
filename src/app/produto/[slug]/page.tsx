@@ -5,7 +5,7 @@ import { ApplicationsList } from "@/components/applications-list";
 import { ProductGallery } from "@/components/product-gallery";
 import { getProductBySlug } from "@/lib/catalog";
 import { OLD_CODE_BRAND } from "@/lib/codes";
-import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, SHORT_POSITIONS, STATUS_LABELS } from "@/lib/labels";
+import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, STATUS_LABELS } from "@/lib/labels";
 
 export const revalidate = 300;
 
@@ -218,7 +218,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
                 version: [a.version, a.fuel].filter(Boolean).join(" · "),
                 years: formatYearRange(a.yearFrom, a.monthFrom, a.yearTo, a.monthTo),
                 segment: SEGMENTS[a.segment],
-                others: (a.others ?? []).map((o) => ({ code: o.code, slug: o.slug, type: SHORT_POSITIONS[o.position] })),
+                others: (a.others ?? []).map((o) => ({ code: o.code, slug: o.slug, type: POSITIONS[o.position], image: o.image })),
               })),
             }))}
           />

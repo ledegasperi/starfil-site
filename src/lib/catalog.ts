@@ -194,8 +194,10 @@ export async function getProductBySlug(slug: string) {
         monthTo: vehicles.monthTo,
         position: applications.position,
         // Os outros filtros Starfil do mesmo veículo
-        others: sql<{ code: string; slug: string; position: Position }[] | null>`(
-          select json_agg(json_build_object('code', p2.code, 'slug', p2.slug, 'position', a2.position) order by a2.position, p2.code_norm)
+        others: sql<{ code: string; slug: string; position: Position; image: string | null }[] | null>`(
+          select json_agg(json_build_object('code', p2.code, 'slug', p2.slug, 'position', a2.position,
+            'image', (select i.hash from ${productImages} i where i.product_id = p2.id and i.kind = 'foto' order by i.sort limit 1))
+            order by a2.position, p2.code_norm)
           from ${applications} a2 join ${products} p2 on p2.id = a2.product_id
           where a2.vehicle_id = ${vehicles.id} and a2.product_id <> ${product.id})`,
       })

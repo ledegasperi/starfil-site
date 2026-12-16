@@ -2,27 +2,49 @@
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 
-export type OtherFilter = { code: string; slug: string; type: string };
+export type OtherFilter = { code: string; slug: string; type: string; image: string | null };
 export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string; others: OtherFilter[] };
 
-/** Os outros filtros Starfil do veículo: tipo curto e código, com link. */
-function Others({ list }: { list: OtherFilter[] }) {
-  if (!list.length) return null;
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-      <span className="text-muted">Outros filtros do veículo:</span>
-      {list.map((o) => (
-        <Link key={o.slug + o.type} href={`/produto/${o.slug}`} className="whitespace-nowrap no-underline hover:underline">
-          <span className="text-muted">{o.type}</span> <b>{o.code}</b>
-        </Link>
-      ))}
-    </div>
-  );
-}
 export type AppGroup = { manufacturer: string; rows: AppRow[] };
 
 function plain(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** Código com prévia da foto ao passar o mouse (a foto só carrega nessa hora). */
+function OtherCode({ f }: { f: OtherFilter }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <span className="relative" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <Link href={`/produto/${f.slug}`} title={`${f.type} ${f.code}`} className="font-semibold no-underline hover:underline">
+        {f.code}
+      </Link>
+      {hover && (
+        <span className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 flex w-36 flex-col items-center gap-1 rounded-lg border border-line bg-white p-2 shadow-lg">
+          {f.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={`/img/${f.image}-thumb.webp`} alt="" className="h-24 w-full object-contain" />
+          ) : (
+            <span className="flex h-16 w-full items-center justify-center rounded bg-paper text-xs text-muted">Foto em breve</span>
+          )}
+          <span className="text-center text-xs text-muted">{f.type}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Os outros filtros Starfil do veículo, só os códigos. */
+function Others({ list }: { list: OtherFilter[] }) {
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+      <span className="text-muted">Veja também:</span>
+      {list.map((o) => (
+        <OtherCode key={o.slug + o.type} f={o} />
+      ))}
+    </div>
+  );
 }
 
 /**
