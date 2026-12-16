@@ -53,7 +53,11 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   }
 
   const [hits, textHits] = q ? await Promise.all([searchCode(q), searchApplicationText(q)]) : [[], []];
-  const exact = hits.filter((h) => h.exact);
+  // Um código de concorrente costuma valer para o filtro e para o kit dele
+  // (FRP3902 e FRP3902/KIT): nesse caso o filtro avulso é o resultado.
+  const exactAll = hits.filter((h) => h.exact);
+  const exactCodes = new Set(exactAll.map((h) => h.code.toUpperCase()));
+  const exact = exactAll.filter((h) => !/\/KIT$/i.test(h.code) || !exactCodes.has(h.code.toUpperCase().replace(/\/KIT$/, "")));
   // Código exato abre direto o produto. O código Starfil tem prioridade sobre
   // um código de concorrente igual; se um código de concorrente corresponde a
   // vários filtros Starfil, mostra só esses para a pessoa escolher.
