@@ -2,7 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { applyEquivalenceImport, applyLegacyImport } from "@/lib/import/apply";
+import { applyEquivalenceImport, applyLegacyImport, type LegacyMode } from "@/lib/import/apply";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
@@ -38,7 +38,7 @@ async function parse(token: string) {
       { label: "Aplicações", value: parsed.stats.applications },
       { label: "Códigos de filtro", value: parsed.stats.codes },
     ],
-    apply: (userId: number) => applyLegacyImport(parsed, { fileName: up.name, userId }),
+    apply: (userId: number, mode: LegacyMode) => applyLegacyImport(parsed, { fileName: up.name, userId, mode }),
   };
 }
 
@@ -48,7 +48,7 @@ async function confirmar(formData: FormData) {
   const token = String(formData.get("token"));
   const r = await parse(token);
   if (!r) redirect("/admin/importar?erro=expirou");
-  const result = await r.apply(user.id);
+  const result = await r.apply(user.id, formData.get("modo") === "merge" ? "merge" : "replace");
   await discardPendingUpload(token);
   revalidatePath("/", "layout");
   redirect(`/admin/importacoes?ok=${result.importId}`);
@@ -93,15 +93,27 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
         <p className="mr-auto">
           <strong>{errors.length}</strong> linha(s) com erro serão ignoradas e <strong>{warnings.length}</strong> aviso(s).
           {kind === "aplicacoes"
-            ? "Confirmar substitui todas as aplicações atuais."
-            : "Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
+            ? " Escolha abaixo se a planilha é o catálogo inteiro ou só um complemento."
+            : " Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
         </p>
         <form action={cancelar}>
           <input type="hidden" name="token" value={token} />
           <button type="submit" className="h-11 rounded-lg border border-line bg-white px-4 font-semibold">Cancelar</button>
         </form>
-        <form action={confirmar}>
+        <form action={confirmar} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="token" value={token} />
+          {kind === "aplicacoes" && (
+            <fieldset className="flex flex-col gap-1 text-[15px]">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="modo" value="replace" defaultChecked />
+                Catálogo inteiro: substitui todas as aplicações
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="modo" value="merge" />
+                Complemento: só os filtros desta planilha
+              </label>
+            </fieldset>
+          )}
           <button type="submit" className="h-11 rounded-lg bg-brand px-5 font-semibold text-white hover:bg-brand-dark">
             Confirmar importação
           </button>

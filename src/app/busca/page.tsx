@@ -57,7 +57,8 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   if (exact.length === 1) redirect(`/produto/${exact[0].slug}`);
   // Um texto como "C3 1.2" vira o código "C312" e acha códigos parecidos sem sentido:
   // quando o texto de aplicação acha algo, mostra só os códigos que casaram de verdade.
-  const codeHits = textHits.length ? hits.filter((h) => h.partial) : hits;
+  // Com correspondência exata, mostra só ela; os parecidos (pg_trgm) só aparecem quando não há exata.
+  const codeHits = exact.length ? exact : textHits.length ? hits.filter((h) => h.partial) : hits;
   const found = codeHits.length + textHits.length > 0;
 
   return (
@@ -69,6 +70,9 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
         <p className="text-muted">
           Confira o código ou <Link href="/veiculos" className="text-brand-dark underline">busque pelo veículo</Link>.
         </p>
+      )}
+      {exact.length === 0 && codeHits.length > 0 && (
+        <p className="text-muted">Nenhum código exatamente igual. Estes são parecidos:</p>
       )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {codeHits.map((h) => (

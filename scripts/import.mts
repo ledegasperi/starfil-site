@@ -1,7 +1,8 @@
 /**
  * Importa uma planilha pela linha de comando. O formato é detectado sozinho:
  * base de equivalências (coluna "Código STARFIL") ou planilha de aplicações.
- * Uso: npm run import -- caminho/para/planilha.xlsx [--dry-run]
+ * Uso: npm run import -- caminho/para/planilha.xlsx [--dry-run] [--complemento]
+ * --complemento: planilha de aplicações que só complementa (mantém os outros filtros).
  */
 import "dotenv/config";
 import { readFileSync } from "node:fs";
@@ -14,6 +15,7 @@ import { readWorkbook } from "@/lib/import/xlsx";
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
 const dryRun = args.includes("--dry-run");
+const merge = args.includes("--complemento");
 if (!file) {
   console.error("Uso: npm run import -- planilha.xlsx [--dry-run]");
   process.exit(1);
@@ -40,6 +42,6 @@ if (sheets.some(isEquivalenceSheet)) {
   const parsed = parseLegacyWorkbook(sheets);
   console.log("Formato: planilha de aplicações");
   report(parsed.stats, parsed.issues);
-  if (!dryRun) console.log("Gravado:", await applyLegacyImport(parsed, { fileName: path.basename(file) }));
+  if (!dryRun) console.log("Gravado:", await applyLegacyImport(parsed, { fileName: path.basename(file), mode: merge ? "merge" : "replace" }));
 }
 process.exit(0);

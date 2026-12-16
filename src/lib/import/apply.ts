@@ -26,19 +26,27 @@ function chunks<T>(arr: T[], size = CHUNK): T[][] {
 export type ApplyOptions = { fileName: string; userId?: number | null };
 
 /**
+ * replace: a planilha é o catálogo inteiro e substitui todas as aplicações.
+ * merge: a planilha só complementa; substitui as aplicações dos filtros que
+ * estão nela e mantém as dos outros.
+ */
+export type LegacyMode = "replace" | "merge";
+
+/**
  * Grava a planilha de aplicações no banco, numa transação só: ou entra tudo
  * ou nada. Veículos e aplicações são substituídos por completo (a planilha
  * legada é sempre o catálogo inteiro); produtos são criados ou mantidos, e
  * os que ainda não tinham posição recebem a mais frequente na planilha.
  */
-export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions) {
+export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions & { mode?: LegacyMode }) {
+  const mode = opts.mode ?? "replace";
   return db.transaction(async (tx) => {
     const [imp] = await tx
       .insert(imports)
       .values({
         fileName: opts.fileName,
         kind: "legado",
-        mode: "replace",
+        mode,
         userId: opts.userId ?? null,
         stats: parsed.stats,
         warnings: parsed.issues,
@@ -116,9 +124,16 @@ export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions
     const oldNorms = [...oldCodes.values()].map(normalizeCode);
     for (const part of chunks(oldNorms)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
-    // 3. Substitui veículos e aplicações
-    await tx.delete(applications);
-    await tx.delete(vehicles);
+    // 3. Substitui veículos e aplicações (todas, ou só as dos filtros da planilha)
+    if (mode === "replace") {
+      await tx.delete(applications);
+      await tx.delete(vehicles);
+    } else {
+      for (const part of chunks([...productId.values()])) {
+        await tx.delete(applications).where(inArray(applications.productId, part));
+      }
+      await tx.execute(sql`delete from ${vehicles} v where not exists (select 1 from ${applications} a where a.vehicle_id = v.id)`);
+    }
 
     let applicationCount = 0;
     for (const part of chunks(parsed.vehicles)) {
