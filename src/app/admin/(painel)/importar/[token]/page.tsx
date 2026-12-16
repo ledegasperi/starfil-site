@@ -2,9 +2,10 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { applyEquivalenceImport, applyLegacyImport, type LegacyMode } from "@/lib/import/apply";
+import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, type LegacyMode } from "@/lib/import/apply";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
+import { hasProductSheets, parseProductSheets } from "@/lib/import/products-sheet";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
 import { readWorkbook } from "@/lib/import/xlsx";
 
@@ -27,18 +28,44 @@ async function parse(token: string) {
       apply: (userId: number) => applyEquivalenceImport(parsed, { fileName: up.name, userId }),
     };
   }
-  const parsed = parseLegacyWorkbook(sheets);
+  const legacy = parseLegacyWorkbook(sheets);
+  const prod = hasProductSheets(sheets) ? parseProductSheets(sheets) : null;
+  const hasApps = legacy.stats.vehicles > 0;
+  const hasProd = !!prod && prod.products.length + prod.specs.length > 0;
+  // Abas que outra parte da importação lê não são "ignoradas"
+  const legacyIssues = legacy.issues.filter((i) => !(i.row === 0 && /^(LEIA|PRODUTOS|ESPECIFICA)/i.test(i.sheet)));
+  const issues = [...(hasApps || !hasProd ? legacyIssues : []), ...(prod?.issues ?? [])];
+  const cards = [
+    ...(hasApps || !hasProd
+      ? [
+          { label: "Veículos", value: legacy.stats.vehicles },
+          { label: "Aplicações", value: legacy.stats.applications },
+          { label: "Códigos nas aplicações", value: legacy.stats.codes },
+        ]
+      : []),
+    ...(hasProd
+      ? [
+          { label: "Produtos (aba PRODUTOS)", value: prod!.stats.products },
+          { label: "Produtos com especificações", value: prod!.stats.specProducts },
+          { label: "Valores de especificação", value: prod!.stats.specValues },
+        ].filter((c) => c.value > 0)
+      : []),
+  ];
   return {
     name: up.name,
-    parsed,
-    kind: "aplicacoes" as const,
-    cards: [
-      { label: "Abas lidas", value: parsed.stats.sheets },
-      { label: "Veículos", value: parsed.stats.vehicles },
-      { label: "Aplicações", value: parsed.stats.applications },
-      { label: "Códigos de filtro", value: parsed.stats.codes },
-    ],
-    apply: (userId: number, mode: LegacyMode) => applyLegacyImport(parsed, { fileName: up.name, userId, mode }),
+    parsed: { issues },
+    kind: hasApps || !hasProd ? ("aplicacoes" as const) : ("produtos" as const),
+    hasProd,
+    cards,
+    apply: async (userId: number, mode: LegacyMode) => {
+      let first: { importId: number } | null = null;
+      if (hasApps || !hasProd) first = await applyLegacyImport(legacy, { fileName: up.name, userId, mode });
+      if (hasProd) {
+        const r = await applyProductSheets(prod!, { fileName: up.name, userId });
+        first ??= r;
+      }
+      return first!;
+    },
   };
 }
 
@@ -66,6 +93,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
   const r = await parse(token);
   if (!r) redirect("/admin/importar?erro=expirou");
   const { parsed, name, cards, kind } = r;
+  const hasProd = "hasProd" in r && r.hasProd;
   const errors = parsed.issues.filter((i) => i.level === "erro");
   const warnings = parsed.issues.filter((i) => i.level === "aviso");
   const summary = new Map<string, number>();
@@ -78,9 +106,13 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
       <div>
         <Link href="/admin/importar" className="text-sm text-muted">‹ Outra planilha</Link>
         <h1 className="font-display text-2xl font-bold">Conferir: {name}</h1>
-        <p className="text-muted">{kind === "aplicacoes" ? "Planilha de aplicações por veículo" : "Base de equivalências e números originais"}</p>
+        <p className="text-muted">
+          {kind === "equivalencias"
+            ? "Base de equivalências e números originais"
+            : [kind === "aplicacoes" && "Aplicações por veículo", hasProd && "Produtos e especificações"].filter(Boolean).join(" + ")}
+        </p>
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
         {cards.map((c) => (
           <div key={c.label} className="rounded-xl border border-line p-4">
             <div className="text-sm text-muted">{c.label}</div>
@@ -92,9 +124,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-paper p-4">
         <p className="mr-auto">
           <strong>{errors.length}</strong> linha(s) com erro serão ignoradas e <strong>{warnings.length}</strong> aviso(s).
-          {kind === "aplicacoes"
-            ? " Escolha abaixo se a planilha é o catálogo inteiro ou só um complemento."
-            : " Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
+          {kind === "aplicacoes" && " Escolha abaixo se a planilha é o catálogo inteiro ou só um complemento."}
+          {kind === "equivalencias" && " Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
+          {hasProd && " Produtos e especificações: só os campos preenchidos mudam; “-” apaga o valor."}
         </p>
         <form action={cancelar}>
           <input type="hidden" name="token" value={token} />

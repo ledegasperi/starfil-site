@@ -1,4 +1,4 @@
-import { and, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   applications,
@@ -15,6 +15,7 @@ import { normalizeCode, OLD_CODE_BRAND, productSlug, slugify } from "@/lib/codes
 import type { Position } from "@/lib/labels";
 import type { EquivResult } from "./equivalences";
 import type { LegacyResult } from "./legacy";
+import type { ProductSheetResult } from "./products-sheet";
 
 const CHUNK = 1000;
 
@@ -295,5 +296,68 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
     for (const part of chunks(skipped)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
     return { importId: imp.id, products: ids.length, refs: refCount, kits: kits.length };
+  });
+}
+
+/**
+ * Grava as abas PRODUTOS e ESPECIFICAÇÕES. Código que ainda não existe vira
+ * produto novo. Só os campos preenchidos mudam; "-" apaga o valor.
+ */
+export async function applyProductSheets(parsed: ProductSheetResult, opts: ApplyOptions) {
+  return db.transaction(async (tx) => {
+    const [imp] = await tx
+      .insert(imports)
+      .values({
+        fileName: opts.fileName,
+        kind: "produtos",
+        mode: "upsert",
+        userId: opts.userId ?? null,
+        stats: parsed.stats,
+        warnings: parsed.issues,
+      })
+      .returning({ id: imports.id });
+
+    const codes = new Map<string, string>();
+    for (const p of parsed.products) codes.set(normalizeCode(p.code), p.code);
+    for (const s of parsed.specs) if (!codes.has(normalizeCode(s.code))) codes.set(normalizeCode(s.code), s.code);
+    for (const p of parsed.products) if (p.replacedBy && !codes.has(normalizeCode(p.replacedBy))) codes.set(normalizeCode(p.replacedBy), p.replacedBy);
+    for (const part of chunks([...codes])) {
+      await tx
+        .insert(products)
+        .values(part.map(([norm, code]) => ({ code, codeNorm: norm, slug: productSlug(code), importId: imp.id })))
+        .onConflictDoNothing();
+    }
+    const idByNorm = new Map<string, number>();
+    for (const part of chunks([...codes.keys()])) {
+      for (const r of await tx.select({ id: products.id, codeNorm: products.codeNorm }).from(products).where(inArray(products.codeNorm, part)))
+        idByNorm.set(r.codeNorm, r.id);
+    }
+
+    for (const p of parsed.products) {
+      const set: Partial<typeof products.$inferInsert> = { updatedAt: new Date() };
+      if (p.position) set.position = p.position;
+      if (p.description) set.description = p.description === "-" ? null : p.description;
+      if (p.status) set.status = p.status;
+      if (p.replacedBy) set.replacedById = idByNorm.get(normalizeCode(p.replacedBy)) ?? null;
+      await tx.update(products).set(set).where(eq(products.id, idByNorm.get(normalizeCode(p.code))!));
+    }
+
+    let specCount = 0;
+    for (const s of parsed.specs) {
+      const productId = idByNorm.get(normalizeCode(s.code))!;
+      if (s.value === null) {
+        await tx.delete(productSpecs).where(and(eq(productSpecs.productId, productId), eq(productSpecs.key, s.key)));
+        continue;
+      }
+      await tx
+        .insert(productSpecs)
+        .values({ productId, key: s.key, label: s.label, value: s.value, unit: s.unit, sort: s.sort })
+        .onConflictDoUpdate({
+          target: [productSpecs.productId, productSpecs.key],
+          set: { label: s.label, value: s.value, unit: s.unit, sort: s.sort },
+        });
+      specCount++;
+    }
+    return { importId: imp.id, products: parsed.products.length, specs: specCount };
   });
 }

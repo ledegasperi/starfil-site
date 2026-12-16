@@ -10,6 +10,7 @@ import path from "node:path";
 import type { ImportIssue } from "@/db/schema";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
+import { hasProductSheets, parseProductSheets } from "@/lib/import/products-sheet";
 import { readWorkbook } from "@/lib/import/xlsx";
 
 const args = process.argv.slice(2);
@@ -40,8 +41,18 @@ if (sheets.some(isEquivalenceSheet)) {
   if (!dryRun) console.log("Gravado:", await applyEquivalenceImport(parsed, { fileName: path.basename(file) }));
 } else {
   const parsed = parseLegacyWorkbook(sheets);
-  console.log("Formato: planilha de aplicações");
-  report(parsed.stats, parsed.issues);
-  if (!dryRun) console.log("Gravado:", await applyLegacyImport(parsed, { fileName: path.basename(file), mode: merge ? "merge" : "replace" }));
+  const prod = hasProductSheets(sheets) ? parseProductSheets(sheets) : null;
+  const hasProd = !!prod && prod.products.length + prod.specs.length > 0;
+  if (parsed.stats.vehicles > 0 || !hasProd) {
+    console.log("Formato: planilha de aplicações");
+    report(parsed.stats, parsed.issues);
+    if (!dryRun) console.log("Gravado:", await applyLegacyImport(parsed, { fileName: path.basename(file), mode: merge ? "merge" : "replace" }));
+  }
+  if (hasProd) {
+    console.log("Abas PRODUTOS / ESPECIFICAÇÕES");
+    report(prod!.stats, prod!.issues);
+    const { applyProductSheets } = await import("@/lib/import/apply");
+    if (!dryRun) console.log("Gravado:", await applyProductSheets(prod!, { fileName: path.basename(file) }));
+  }
 }
 process.exit(0);
