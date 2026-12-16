@@ -248,3 +248,23 @@ export const imageFiles = pgTable("image_files", {
   data: bytea("data").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Composição de um kit (FPA184/KIT = FPA184 primário + FSR840 segurança).
+ * O kit é vendido como item único; cada filtro mantém as próprias
+ * especificações e equivalências, e as aplicações são as do kit.
+ */
+export const kitItems = pgTable(
+  "kit_items",
+  {
+    kitId: integer("kit_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    componentId: integer("component_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    role: text("role").notNull(), // "primario" | "seguranca"
+    sort: smallint("sort").notNull().default(1),
+  },
+  (t) => [uniqueIndex("kit_items_uq").on(t.kitId, t.componentId), index("kit_items_component_idx").on(t.componentId)],
+);

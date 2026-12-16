@@ -4,6 +4,7 @@ import { db } from "@/db";
 import {
   applications,
   crossReferences,
+  kitItems,
   manufacturers,
   productImages,
   productSpecs,
@@ -202,7 +203,37 @@ export async function getProductBySlug(slug: string) {
       ? db.select({ code: products.code, slug: products.slug }).from(products).where(eq(products.id, product.replacedById))
       : Promise.resolve([]),
   ]);
-  return { product, specs, refs, images, applications: apps, replacement: replacement[0] ?? null };
+  const [kitParts, kits] = await Promise.all([
+    getKitParts(product.id),
+    db
+      .select({ code: products.code, slug: products.slug })
+      .from(kitItems)
+      .innerJoin(products, eq(products.id, kitItems.kitId))
+      .where(eq(kitItems.componentId, product.id))
+      .orderBy(asc(products.code)),
+  ]);
+  return { product, specs, refs, images, applications: apps, replacement: replacement[0] ?? null, kitParts, kits };
+}
+
+/** Filtros de um kit, cada um com as próprias especificações e equivalências. */
+async function getKitParts(kitId: number) {
+  const parts = await db
+    .select({ id: products.id, code: products.code, slug: products.slug, position: products.position, role: kitItems.role })
+    .from(kitItems)
+    .innerJoin(products, eq(products.id, kitItems.componentId))
+    .where(eq(kitItems.kitId, kitId))
+    .orderBy(asc(kitItems.sort));
+  return Promise.all(
+    parts.map(async (p) => ({
+      ...p,
+      specs: await db.select().from(productSpecs).where(eq(productSpecs.productId, p.id)).orderBy(asc(productSpecs.sort)),
+      refs: await db
+        .select()
+        .from(crossReferences)
+        .where(eq(crossReferences.productId, p.id))
+        .orderBy(asc(crossReferences.isOriginal), asc(crossReferences.brand), asc(crossReferences.code)),
+    })),
+  );
 }
 
 export async function listProductSlugs() {

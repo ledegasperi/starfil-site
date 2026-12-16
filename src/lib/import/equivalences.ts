@@ -20,6 +20,8 @@ export type EquivProduct = {
   packQty: number | null;
   applicationSummary: string | null;
   refs: { brand: string; code: string; isOriginal: boolean }[];
+  /** Só nos kits: primário (código antes de /KIT) e segurança (linha seguinte). */
+  kitComponents?: { code: string; role: "primario" | "seguranca" }[];
 };
 
 export type EquivResult = {
@@ -27,7 +29,7 @@ export type EquivResult = {
   /** Códigos que não devem existir como produto próprio (caixas fechadas CX). */
   skippedCodes: string[];
   issues: ImportIssue[];
-  stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number; originalBrandsInferred: number; originalsWithoutBrand: number };
+  stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number; originalBrandsInferred: number; originalsWithoutBrand: number; kits: number };
 };
 
 function plain(s: string): string {
@@ -197,6 +199,37 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
   /** Equivalências das linhas CX, somadas ao filtro base no fim (ex.: Tecfil ACP126 do CAB214). */
   const cxRefs: { base: string; refs: EquivProduct["refs"] }[] = [];
   let rows = 0;
+  let pendingKit: EquivProduct | null = null;
+  const unresolvedSecondaries: { kit: EquivProduct; row: number; refs: EquivProduct["refs"] }[] = [];
+
+  /** Liga um filtro ao kit; as equivalências da linha do kit são do próprio filtro. */
+  function addComponent(
+    kit: EquivProduct,
+    rawCode: string,
+    role: "primario" | "seguranca",
+    row: number,
+    refs: EquivProduct["refs"],
+    line: string,
+    application: string,
+  ) {
+    const code = rawCode.replace(/\*/g, "").trim();
+    const norm = normalizeCode(code);
+    const existing = byCode.get(norm);
+    const entry: EquivProduct = existing ?? {
+      row,
+      sheet: kit.sheet,
+      code,
+      line: line || null,
+      position: role === "primario" ? "ar_primario" : "ar_seguranca",
+      typeLabel: role === "primario" ? "Filtro do Ar Primário" : "Filtro do Ar Secundário/Segurança",
+      packQty: null,
+      applicationSummary: application || null,
+      refs: [],
+    };
+    entry.refs.push(...refs);
+    byCode.set(norm, entry);
+    kit.kitComponents!.push({ code: entry.code, role });
+  }
 
   for (const sheet of sheets) {
     if (!isEquivalenceSheet(sheet)) continue;
@@ -227,6 +260,54 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
         return idx < 0 ? "" : (r[idx] ?? "");
       };
       let code = get("code");
+      const typeLabel = get("type") || null;
+      const position = typeLabel ? positionFromType(typeLabel) : null;
+      const rowRefs = (): EquivProduct["refs"] => {
+        const refs: EquivProduct["refs"] = [];
+        if (get("original")) parseOriginals(get("original")).forEach((o) => refs.push({ ...o, isOriginal: true }));
+        cols.forEach((c, idx) => {
+          if (c?.kind !== "brand" || !r[idx]) return;
+          parseCompetitorCell(c.brand, r[idx]).forEach((x) => refs.push({ ...x, isOriginal: false }));
+        });
+        return refs;
+      };
+
+      // Kit: a linha "FPA184/KIT" traz o primário (FPA184) e a linha seguinte, o segurança.
+      if (position === "kit" && pendingKit && !/\/KIT\*?$/i.test(code.replace(/\*/g, ""))) {
+        const kit = pendingKit;
+        pendingKit = null;
+        const secCode = code.replace(/\*/g, "").trim();
+        if (!secCode || /^#/.test(secCode)) {
+          unresolvedSecondaries.push({ kit, row: excelRow, refs: rowRefs() });
+          continue;
+        }
+        addComponent(kit, secCode, "seguranca", excelRow, rowRefs(), get("line"), get("application"));
+        continue;
+      }
+      if (/\/KIT$/i.test(code.replace(/\*/g, "").trim())) {
+        const kitCode = code.replace(/\*/g, "").trim();
+        const primary = kitCode.replace(/\s*\/KIT$/i, "");
+        const packRaw = get("pack");
+        const pack = packRaw ? Number(packRaw.replace(",", ".")) : NaN;
+        const kit: EquivProduct = {
+          row: excelRow,
+          sheet: sheet.name,
+          code: kitCode,
+          line: get("line") || null,
+          position: "kit",
+          typeLabel,
+          packQty: Number.isFinite(pack) && pack > 0 ? pack : null,
+          applicationSummary: get("application") || null,
+          refs: [],
+          kitComponents: [],
+        };
+        byCode.set(normalizeCode(kitCode), kit);
+        addComponent(kit, primary, "primario", excelRow, rowRefs(), get("line"), get("application"));
+        pendingKit = kit;
+        continue;
+      }
+      pendingKit = null;
+
       if (!code || /^#/.test(code)) {
         issues.push({ sheet: sheet.name, row: excelRow, level: "erro", message: `Código inválido "${code || "vazio"}": linha ignorada` });
         continue;
@@ -251,29 +332,14 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
         }
         issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `${code} é caixa fechada, mas não existe ${cx[1]} na planilha: importado como está` });
       }
-      const typeLabel = get("type") || null;
-      const position = typeLabel ? positionFromType(typeLabel) : null;
       const norm = normalizeCode(code);
 
       const prev = byCode.get(norm);
       if (prev) {
-        if (position === "kit" && prev.position !== "kit") {
-          issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Kit sem código próprio (repete ${code}): linha ignorada` });
-          continue;
-        }
         issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código ${code} repetido: equivalências somadas às da linha ${prev.row}` });
       }
 
-      const refs: EquivProduct["refs"] = [];
-      const original = get("original");
-      if (original) {
-        const parsed = parseOriginals(original);
-        parsed.forEach((o) => refs.push({ ...o, isOriginal: true }));
-      }
-      cols.forEach((c, idx) => {
-        if (c?.kind !== "brand" || !r[idx]) return;
-        parseCompetitorCell(c.brand, r[idx]).forEach((x) => refs.push({ ...x, isOriginal: false }));
-      });
+      const refs = rowRefs();
 
       const packRaw = get("pack");
       const pack = packRaw ? Number(packRaw.replace(",", ".")) : NaN;
@@ -295,6 +361,21 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
   }
 
   for (const { base, refs } of cxRefs) byCode.get(base)?.refs.push(...refs);
+
+  // Linha do segurança sem código (#NAME? na ABC): acha o filtro pelas equivalências.
+  for (const u of unresolvedSecondaries) {
+    const keys = new Set(u.refs.filter((x) => !x.isOriginal).map((x) => `${x.brand.toUpperCase()}|${normalizeCode(x.code)}`));
+    const matches = [...byCode.values()].filter(
+      (p) => p.position !== "kit" && p.refs.some((x) => !x.isOriginal && keys.has(`${x.brand.toUpperCase()}|${normalizeCode(x.code)}`)),
+    );
+    if (matches.length === 1) {
+      matches[0].refs.push(...u.refs);
+      u.kit.kitComponents!.push({ code: matches[0].code, role: "seguranca" });
+      issues.push({ sheet: u.kit.sheet, row: u.row, level: "aviso", message: `Segurança do ${u.kit.code} sem código: identificado como ${matches[0].code} pelas equivalências` });
+    } else {
+      issues.push({ sheet: u.kit.sheet, row: u.row, level: "erro", message: `Segurança do ${u.kit.code} sem código e não identificado pelas equivalências: kit só com o primário` });
+    }
+  }
 
   const inferred = inferOriginalBrands([...byCode.values()]);
   for (const p of byCode.values()) {
@@ -334,6 +415,7 @@ export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
       brands: new Set(all.filter((x) => !x.isOriginal).map((x) => x.brand)).size,
       originalBrandsInferred: inferred,
       originalsWithoutBrand: all.filter((x) => x.isOriginal && x.brand === GENERIC_BRAND).length,
+      kits: products.filter((p) => p.kitComponents).length,
     },
   };
 }

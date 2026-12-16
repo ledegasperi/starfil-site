@@ -36,6 +36,13 @@
       "when": 1797435916555,
       "tag": "0004_image_files",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797436623837,
+      "tag": "0005_kit_items",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import {
   applications,
   crossReferences,
   imports,
+  kitItems,
   manufacturerAliases,
   manufacturers,
   products,
@@ -276,9 +277,23 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
         .onConflictDoUpdate({ target: [productSpecs.productId, productSpecs.key], set: { value: sql`excluded.value` } });
     }
 
+    // Kits: substitui a composição de cada kit da planilha
+    const kits = parsed.products.filter((p) => p.kitComponents);
+    const kitIds = kits.map((k) => idByNorm.get(normalizeCode(k.code))!);
+    for (const part of chunks(kitIds)) await tx.delete(kitItems).where(inArray(kitItems.kitId, part));
+    const kitValues = kits.flatMap((k) =>
+      k.kitComponents!.map((c, i) => ({
+        kitId: idByNorm.get(normalizeCode(k.code))!,
+        componentId: idByNorm.get(normalizeCode(c.code))!,
+        role: c.role,
+        sort: i + 1,
+      })),
+    );
+    for (const part of chunks(kitValues)) await tx.insert(kitItems).values(part).onConflictDoNothing();
+
     const skipped = parsed.skippedCodes.map(normalizeCode);
     for (const part of chunks(skipped)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
-    return { importId: imp.id, products: ids.length, refs: refCount };
+    return { importId: imp.id, products: ids.length, refs: refCount, kits: kits.length };
   });
 }

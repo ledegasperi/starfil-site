@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<"/produto/[slug]">)
 export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]">) {
   const d = await getProductBySlug((await params).slug);
   if (!d) notFound();
-  const { product, specs, refs, images, applications, replacement } = d;
+  const { product, specs, refs, images, applications, replacement, kitParts, kits } = d;
 
   const byManufacturer = new Map<string, typeof applications>();
   for (const a of applications) {
@@ -87,6 +87,28 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
             </p>
           )}
           {product.line && <p className="text-sm text-muted">Linha {product.line}</p>}
+          {kitParts.length > 0 && (
+            <p className="text-lg">
+              Kit com {kitParts.length} filtros, vendido como item único:{" "}
+              {kitParts.map((k, i) => (
+                <span key={k.id}>
+                  {i > 0 && " + "}
+                  <a href={`#kit-${k.slug}`} className="font-semibold text-brand-dark underline">{k.code}</a>
+                </span>
+              ))}
+            </p>
+          )}
+          {kits.length > 0 && (
+            <p>
+              Também vendido no{" "}
+              {kits.map((k, i) => (
+                <span key={k.slug}>
+                  {i > 0 && ", "}
+                  <Link href={`/produto/${k.slug}`} className="font-semibold text-brand-dark underline">{k.code}</Link>
+                </span>
+              ))}
+            </p>
+          )}
           {product.description && <p className="text-lg leading-relaxed text-muted">{product.description}</p>}
 
           <section aria-labelledby="specs" className="mt-2">
@@ -106,6 +128,42 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
           </section>
         </div>
       </div>
+
+      {kitParts.length > 0 && (
+        <section aria-labelledby="kit" className="flex flex-col gap-6">
+          <h2 id="kit" className="font-display text-2xl font-bold">Filtros do kit</h2>
+          {kitParts.map((k) => {
+            const comp = k.refs.filter((r) => !r.isOriginal && r.brand !== OLD_CODE_BRAND);
+            const orig = k.refs.filter((r) => r.isOriginal);
+            return (
+              <article key={k.id} id={`kit-${k.slug}`} className="flex flex-col gap-3 rounded-2xl border border-line p-5">
+                <div className="flex flex-wrap items-baseline gap-3">
+                  <span className="text-sm font-semibold uppercase tracking-wider text-brand-dark">
+                    {k.role === "primario" ? "Ar primário" : "Ar de segurança"}
+                  </span>
+                  <Link href={`/produto/${k.slug}`} className="font-display text-2xl font-bold">{k.code}</Link>
+                </div>
+                {k.specs.length > 0 && (
+                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-3">
+                    {k.specs.map((s) => (
+                      <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1">
+                        <dt className="text-muted">{s.label}</dt>
+                        <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {(comp.length > 0 || orig.length > 0) && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {comp.length > 0 && <RefList title="Equivalências" items={comp} />}
+                    {orig.length > 0 && <RefList title="Números originais" items={orig} />}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </section>
+      )}
 
       {(competitors.length > 0 || originals.length > 0) && (
         <section aria-labelledby="equiv">

@@ -33,8 +33,9 @@ test("tipo vira posição", () => {
   assert.equal(positionFromType("Filtro Hidráulico Direção"), "direcao");
 });
 
-test("planilha: kit repetido é ignorado e asterisco sai do código", () => {
+test("planilha: kit = primário antes de /KIT + segurança na linha seguinte", () => {
   const H = ["Código STARFIL", "LINHA", "TIPO", "Múltiplo", "APLICAÇÃO", "Nº ORIGINAL", "TECFIL", "MANN"];
+  const KIT = "Kit Filtro do Ar Primário e Secundário";
   const r = parseEquivalenceWorkbook([
     {
       name: "Planilha1",
@@ -42,16 +43,29 @@ test("planilha: kit repetido é ignorado e asterisco sai do código", () => {
         H,
         ["FSR142", "Pesada", "Filtro do Ar Secundário/Segurança", "4", "Ford Cargo", "Ford : 123456", "ASR142", "CF100"],
         ["CAB008*", "Leve", "Filtro de Cabine/Ar Condicionado", "", "", "", "ACP008", ""],
-        ["FSR142", "Pesada", "Kit Filtro do Ar Primário e Secundário", "", "", "", "ASR142", ""],
-        ["#NAME?", "Pesada", "Kit", "", "", "", "", ""],
+        ["FPA184/KIT", "Pesada", KIT, "3", "Scania 111", "", "AP4650/1", ""],
+        ["FSR840", "Pesada", KIT, "", "Scania 111", "", "AS840", ""],
+        ["FPA197/KIT", "Pesada", KIT, "3", "MB L1218", "", "AP9836", ""],
+        ["#NAME?", "Pesada", KIT, "", "MB L1218", "", "ASR142", ""],
       ],
     },
   ]);
-  assert.equal(r.products.length, 2);
-  assert.equal(r.products[0].packQty, 4);
-  assert.equal(r.products[0].refs.length, 3);
-  assert.equal(r.products[1].code, "CAB008");
-  assert.equal(r.issues.filter((i) => i.level === "erro").length, 1);
+  const by = new Map(r.products.map((p) => [p.code, p]));
+  assert.equal(by.get("FSR142")!.packQty, 4);
+  assert.equal(by.get("CAB008")!.refs.length, 1);
+  const kit = by.get("FPA184/KIT")!;
+  assert.equal(kit.position, "kit");
+  assert.equal(kit.refs.length, 0);
+  assert.deepEqual(kit.kitComponents, [
+    { code: "FPA184", role: "primario" },
+    { code: "FSR840", role: "seguranca" },
+  ]);
+  assert.equal(by.get("FPA184")!.position, "ar_primario");
+  assert.deepEqual(by.get("FPA184")!.refs.map((x) => x.code), ["AP4650/1"]);
+  assert.equal(by.get("FSR840")!.position, "ar_seguranca");
+  // #NAME?: o segurança é achado pela equivalência ASR142
+  assert.deepEqual(by.get("FPA197/KIT")!.kitComponents!.map((c) => c.code), ["FPA197", "FSR142"]);
+  assert.equal(r.stats.kits, 2);
 });
 
 test("código CX é ignorado quando existe o código base", () => {
