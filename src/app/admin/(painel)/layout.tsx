@@ -19,6 +19,7 @@ export default async function PainelLayout({ children }: LayoutProps<"/admin">) 
         <span className="font-display text-lg font-bold">Admin</span>
         <nav aria-label="Admin" className="flex flex-wrap gap-5 text-[15px] font-medium">
           <Link href="/admin">Painel</Link>
+          <Link href="/admin/produtos">Produtos</Link>
           <Link href="/admin/importar">Importar planilha</Link>
           <Link href="/admin/imagens">Imagens</Link>
           <Link href="/admin/importacoes">Histórico</Link>

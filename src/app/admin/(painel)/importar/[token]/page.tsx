@@ -2,15 +2,12 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, type LegacyMode } from "@/lib/import/apply";
+import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, existingSummary } from "@/lib/import/apply";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
 import { hasProductSheets, parseProductSheets } from "@/lib/import/products-sheet";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
 import { readWorkbook } from "@/lib/import/xlsx";
-import { db } from "@/db";
-import { vehicles } from "@/db/schema";
-import { count } from "drizzle-orm";
 
 async function parse(token: string) {
   const up = await readPendingUpload(token);
@@ -28,7 +25,8 @@ async function parse(token: string) {
         { label: "Números originais", value: parsed.stats.originalRefs },
         { label: "Marcas", value: parsed.stats.brands },
       ],
-      apply: (userId: number) => applyEquivalenceImport(parsed, { fileName: up.name, userId }),
+      codes: parsed.products.map((p) => p.code),
+      apply: (userId: number, overwrite: boolean) => applyEquivalenceImport(parsed, { fileName: up.name, userId, overwrite }),
     };
   }
   const legacy = parseLegacyWorkbook(sheets);
@@ -59,13 +57,16 @@ async function parse(token: string) {
     parsed: { issues },
     kind: hasApps || !hasProd ? ("aplicacoes" as const) : ("produtos" as const),
     hasProd,
-    vehicleCount: legacy.stats.vehicles,
     cards,
-    apply: async (userId: number, mode: LegacyMode) => {
+    codes: [
+      ...(hasApps ? legacy.vehicles.flatMap((v) => v.filters.map((f) => f.code)) : []),
+      ...(hasProd ? [...prod!.products, ...prod!.specs, ...prod!.refs].map((x) => x.code) : []),
+    ],
+    apply: async (userId: number, overwrite: boolean) => {
       let first: { importId: number } | null = null;
-      if (hasApps || !hasProd) first = await applyLegacyImport(legacy, { fileName: up.name, userId, mode });
+      if (hasApps || !hasProd) first = await applyLegacyImport(legacy, { fileName: up.name, userId, mode: overwrite ? "merge" : "add" });
       if (hasProd) {
-        const r = await applyProductSheets(prod!, { fileName: up.name, userId });
+        const r = await applyProductSheets(prod!, { fileName: up.name, userId, overwrite });
         first ??= r;
       }
       return first!;
@@ -79,7 +80,8 @@ async function confirmar(formData: FormData) {
   const token = String(formData.get("token"));
   const r = await parse(token);
   if (!r) redirect("/admin/importar?erro=expirou");
-  const result = await r.apply(user.id, formData.get("modo") === "merge" ? "merge" : "replace");
+  // Sem itens já existentes a pergunta não aparece e não há o que sobrescrever
+  const result = await r.apply(user.id, formData.get("sobrescrever") !== "nao");
   await discardPendingUpload(token);
   revalidatePath("/", "layout");
   redirect(`/admin/importacoes?ok=${result.importId}`);
@@ -98,9 +100,12 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
   if (!r) redirect("/admin/importar?erro=expirou");
   const { parsed, name, cards, kind } = r;
   const hasProd = "hasProd" in r && r.hasProd;
-  // Planilha bem menor que o catálogo atual: provavelmente é um complemento
-  const [{ n: currentVehicles }] = await db.select({ n: count() }).from(vehicles);
-  const small = "vehicleCount" in r && kind === "aplicacoes" && r.vehicleCount < currentVehicles / 2;
+  const ex = await existingSummary(r.codes);
+  const existingWhat = [
+    kind === "aplicacoes" && ex.withApplications > 0 && `${ex.withApplications} com aplicações`,
+    kind === "equivalencias" && ex.withRefs > 0 && `${ex.withRefs} com equivalências`,
+    hasProd && ex.withSpecs > 0 && `${ex.withSpecs} com especificações`,
+  ].filter(Boolean);
   const errors = parsed.issues.filter((i) => i.level === "erro");
   const warnings = parsed.issues.filter((i) => i.level === "aviso");
   const summary = new Map<string, number>();
@@ -131,9 +136,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-paper p-4">
         <p className="mr-auto">
           <strong>{errors.length}</strong> linha(s) com erro serão ignoradas e <strong>{warnings.length}</strong> aviso(s).
-          {kind === "aplicacoes" && " Escolha abaixo se a planilha é o catálogo inteiro ou só um complemento."}
-          {kind === "equivalencias" && " Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
-          {hasProd && " Produtos e especificações: só os campos preenchidos mudam; “-” apaga o valor."}
+          {ex.existing > 0
+            ? ` ${ex.existing} dos ${ex.total} códigos da planilha já existem no site${existingWhat.length ? ` (${existingWhat.join(", ")})` : ""}.`
+            : ` Todos os ${ex.total} códigos são novos.`}
         </p>
         <form action={cancelar}>
           <input type="hidden" name="token" value={token} />
@@ -141,20 +146,22 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
         </form>
         <form action={confirmar} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="token" value={token} />
-          {kind === "aplicacoes" && (
+          {ex.existing > 0 && (
             <fieldset className="flex flex-col gap-1 text-[15px]">
-              <label className="flex items-center gap-2">
-                <input type="radio" name="modo" value="replace" defaultChecked={!small} />
-                Catálogo inteiro: substitui todas as aplicações
-              </label>
-              {small && (
-                <span className="text-sm font-semibold text-brand-dark">
-                  Esta planilha tem {"vehicleCount" in r ? r.vehicleCount : 0} veículos e o site tem {currentVehicles}: marcamos “Complemento” para não apagar os outros.
+              <legend className="mb-1 font-semibold">Sobrescrever os dados dos {ex.existing} itens que já existem?</legend>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="sobrescrever" value="sim" required className="mt-1" />
+                <span>
+                  <b>Sim</b>: a planilha vale. {kind === "aplicacoes" && "As aplicações desses filtros são trocadas pelas da planilha. "}
+                  {kind === "equivalencias" && "As equivalências desses filtros são trocadas pelas da planilha. "}
+                  {hasProd && "Campos e especificações preenchidos substituem os atuais; “-” apaga. "}
                 </span>
-              )}
-              <label className="flex items-center gap-2">
-                <input type="radio" name="modo" value="merge" defaultChecked={small} />
-                Complemento: só os filtros desta planilha
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="sobrescrever" value="nao" required className="mt-1" />
+                <span>
+                  <b>Não</b>: mantém o que já existe e só adiciona o que é novo (aplicações, equivalências e campos vazios).
+                </span>
               </label>
             </fieldset>
           )}
