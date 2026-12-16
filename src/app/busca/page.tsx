@@ -54,6 +54,11 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
 
   const [hits, textHits] = q ? await Promise.all([searchCode(q), searchApplicationText(q)]) : [[], []];
   const exact = hits.filter((h) => h.exact);
+  // Código exato abre direto o produto. O código Starfil tem prioridade sobre
+  // um código de concorrente igual; se um código de concorrente corresponde a
+  // vários filtros Starfil, mostra só esses para a pessoa escolher.
+  const exactStarfil = exact.filter((h) => !h.matchedBrand);
+  if (exactStarfil.length === 1) redirect(`/produto/${exactStarfil[0].slug}`);
   if (exact.length === 1) redirect(`/produto/${exact[0].slug}`);
   // Um texto como "C3 1.2" vira o código "C312" e acha códigos parecidos sem sentido:
   // quando o texto de aplicação acha algo, mostra só os códigos que casaram de verdade.
@@ -64,13 +69,20 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   return (
     <Shell q={q}>
       <h1 className="font-display text-2xl font-bold">
-        {q ? (found ? `Resultados para “${q}”` : `Nada encontrado para “${q}”`) : "Busca por código"}
+        {!q
+          ? "Busca por código"
+          : exact.length > 1
+            ? `${new Set(exact.map((h) => h.matchedBrand)).size === 1 ? `${exact[0].matchedCode}${exact[0].matchedBrand ? ` (${exact[0].matchedBrand})` : ""}` : `“${q}”`} corresponde a ${exact.length} filtros Starfil`
+            : found
+              ? `Resultados para “${q}”`
+              : `Nada encontrado para “${q}”`}
       </h1>
       {q && !found && (
         <p className="text-muted">
           Confira o código ou <Link href="/veiculos" className="text-brand-dark underline">busque pelo veículo</Link>.
         </p>
       )}
+      {exact.length > 1 && <p className="text-muted">Confira a aplicação de cada um para escolher o certo.</p>}
       {exact.length === 0 && codeHits.length > 0 && (
         <p className="text-muted">Nenhum código exatamente igual. Estes são parecidos:</p>
       )}
@@ -87,6 +99,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
                   Equivale a {h.matchedCode} ({h.matchedBrand})
                 </span>
               )}
+              {exact.length > 1 && h.summary && <span className="line-clamp-2 text-sm">{h.summary}</span>}
             </Link>
           </li>
         ))}

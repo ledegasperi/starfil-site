@@ -25,6 +25,9 @@ export type CodeMatch = {
   exact: boolean;
   /** Casou por "começa com" ou "contém", não só por semelhança. */
   partial: boolean;
+  line: string | null;
+  /** Texto de aplicação (ABC), para diferenciar filtros com o mesmo código de concorrente. */
+  summary: string | null;
 };
 
 /**
@@ -44,6 +47,8 @@ export async function searchCode(input: string, limit = 20): Promise<CodeMatch[]
     matched_code: string;
     matched_brand: string | null;
     rank: number;
+    line: string | null;
+    summary: string | null;
   }>(sql`
     with hits as (
       select p.id as product_id, p.code as matched_code, null::text as matched_brand, p.code_norm as norm
@@ -55,14 +60,15 @@ export async function searchCode(input: string, limit = 20): Promise<CodeMatch[]
       where c.code_norm like ${like} or c.code_norm % ${q}
     )
     select distinct on (p.id)
-      p.id as product_id, p.code, p.slug, p.position, p.status,
+      p.id as product_id, p.code, p.slug, p.position, p.status, p.line,
+      p.application_summary as summary,
       h.matched_code, h.matched_brand,
       case when h.norm = ${q} then 3
            when h.norm like ${q + "%"} then 2
            when h.norm like ${like} then 1
            else 0 end + similarity(h.norm, ${q}) as rank
     from hits h join ${products} p on p.id = h.product_id
-    order by p.id, rank desc
+    order by p.id, rank desc, (h.matched_brand is null) desc
   `);
   return [...rows]
     .sort((a, b) => b.rank - a.rank || a.code.localeCompare(b.code))
@@ -77,6 +83,8 @@ export async function searchCode(input: string, limit = 20): Promise<CodeMatch[]
       matchedBrand: r.matched_brand,
       exact: r.rank >= 3,
       partial: r.rank >= 1,
+      line: r.line,
+      summary: r.summary,
     }));
 }
 
