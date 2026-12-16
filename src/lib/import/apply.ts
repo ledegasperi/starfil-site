@@ -413,11 +413,15 @@ export async function applyProductSheets(parsed: ProductSheetResult, opts: Apply
         if (p.description) set.description = p.description === "-" ? null : p.description;
         if (p.status) set.status = p.status;
         if (replacedById !== undefined) set.replacedById = replacedById;
+        if (p.line) set.line = p.line === "-" ? null : p.line;
+        if (p.summary) set.applicationSummary = p.summary === "-" ? null : p.summary;
       } else {
         // Sem sobrescrever: só preenche o que está vazio; a situação fica como está
         if (p.position) set.position = sql`coalesce(${products.position}, ${p.position}::position)` as never;
         if (p.description && p.description !== "-") set.description = sql`coalesce(${products.description}, ${p.description})` as never;
         if (replacedById) set.replacedById = sql`coalesce(${products.replacedById}, ${replacedById})` as never;
+        if (p.line && p.line !== "-") set.line = sql`coalesce(${products.line}, ${p.line})` as never;
+        if (p.summary && p.summary !== "-") set.applicationSummary = sql`coalesce(${products.applicationSummary}, ${p.summary})` as never;
       }
       await tx.update(products).set(set).where(eq(products.id, id));
     }

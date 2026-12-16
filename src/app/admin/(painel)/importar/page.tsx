@@ -37,6 +37,13 @@ export default async function ImportarPage({ searchParams }: PageProps<"/admin/i
         </a>
         . Depois de revisada, envie aqui e escolha “Complemento”.
       </p>
+      <p className="text-muted">
+        Para editar o que já está no site:{" "}
+        <a href="/admin/exportar" className="font-semibold text-brand-dark underline">
+          exportar o catálogo inteiro
+        </a>{" "}
+        no formato da planilha-modelo (aplicações, produtos, especificações, equivalências e kits). Edite e envie aqui de volta.
+      </p>
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-dark">{msg}</p>}
       <form action={enviar} className="flex flex-col gap-4 rounded-xl border border-line p-5">
         <label className="flex flex-col gap-2 text-sm font-medium">

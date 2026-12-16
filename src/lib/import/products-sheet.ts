@@ -20,6 +20,9 @@ export type ProductRow = {
   description: string | null;
   status: ProductStatus | null;
   replacedBy: string | null;
+  /** Colunas LINHA e APLICAÇÃO (TEXTO), da exportação do site. */
+  line?: string | null;
+  summary?: string | null;
 };
 
 export type SpecRow = { row: number; code: string; key: string; label: string; unit: string | null; value: string | null; sort: number };
@@ -148,6 +151,8 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
           description: get("DESCRICAO") || null,
           status,
           replacedBy: get("SUBSTITUIDO") || null,
+          line: get("LINHA") || null,
+          summary: get("APLICACAO") || null,
         });
         const ean = get("EAN");
         if (ean) specs.push({ row, code, key: "ean", label: "EAN", unit: null, value: ean, sort: 90 });

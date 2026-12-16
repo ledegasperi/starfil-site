@@ -144,6 +144,18 @@ function mapHeader(header: string[]): (Field | null)[] {
         return "direcao";
       case "KIT":
         return "kit";
+      case "HIDRAULICO":
+      case "FILTRO HIDRAULICO":
+        return "hidraulico";
+      case "SEPARADOR DE AGUA":
+      case "SEPARADOR AGUA":
+        return "separador_agua";
+      case "SECADOR DO FREIO":
+      case "SECADOR DE FREIO":
+        return "secador_freio";
+      case "SEPARADOR AR/OLEO":
+      case "SEPARADOR AR OLEO":
+        return "separador_ar_oleo";
       default:
         return null;
     }
