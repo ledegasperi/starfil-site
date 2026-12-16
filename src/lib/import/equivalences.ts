@@ -165,14 +165,15 @@ export function parseOriginals(text: string): { brand: string; code: string }[] 
       const toks = p.split(/\s+/);
       return toks.length > 1 && toks.every((t) => t.length >= 6 && /\d/.test(t)) ? toks : [p];
     });
-    for (const code of parts) if (normalizeCode(code).length >= 3) out.push({ brand, code });
+    // Sem dígito não é número de peça ("SCANIA", "SEGURANÇA" escritos na célula)
+    for (const code of parts) if (normalizeCode(code).length >= 3 && /\d/.test(code)) out.push({ brand, code });
   }
   if (out.length === 0 && text.trim()) {
     // Sem "Marca :" — às vezes a marca vem colada ("FORD WD5T9601A"), às vezes não vem.
     const m = text.trim().match(/^([\p{L}]{3,}(?: [\p{L}]{3,})?)\s+(.*\d.*)$/u);
     const brand = m ? canonicalManufacturer(m[1]) : GENERIC_BRAND;
     const rest = m ? m[2] : text.trim();
-    for (const code of rest.split(/[\s,;/]+/).filter((c) => normalizeCode(c).length >= 3)) out.push({ brand, code });
+    for (const code of rest.split(/[\s,;/]+/).filter((c) => normalizeCode(c).length >= 3 && /\d/.test(c))) out.push({ brand, code });
   }
   return out;
 }
@@ -185,7 +186,7 @@ export function parseCompetitorCell(columnBrand: string, cell: string): { brand:
     const inline = INLINE_BRANDS.find((b) => up.startsWith(b + " "));
     if (inline) {
       out.push({ brand: titleCase(inline), code: piece.slice(inline.length).trim() });
-    } else if (normalizeCode(piece).length >= 2) {
+    } else if (normalizeCode(piece).length >= 2 && /\d/.test(piece)) {
       out.push({ brand: columnBrand, code: piece });
     }
   }

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ProductChip } from "@/components/product-chip";
 import { SearchBox } from "@/components/search-box";
 import { searchApplicationText, searchCode } from "@/lib/catalog";
+import { suggest } from "@/lib/suggest";
 import { splitCodes } from "@/lib/codes";
 import { POSITIONS } from "@/lib/labels";
 
@@ -52,7 +53,11 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
     );
   }
 
-  const [hits, textHits] = q ? await Promise.all([searchCode(q), searchApplicationText(q)]) : [[], []];
+  const [hits, textHits, related] = q
+    ? await Promise.all([searchCode(q), searchApplicationText(q, 60), suggest(q)])
+    : [[], [], []];
+  // Montadoras, veículos e marcas que batem com o texto ("Scania" → Scania e seus modelos)
+  const links = related.filter((s) => s.group === "Montadoras" || s.group === "Veículos" || s.group === "Marcas");
   // Um código de concorrente costuma valer para o filtro e para o kit dele
   // (FRP3902 e FRP3902/KIT): nesse caso o filtro avulso é o resultado.
   const exactAll = hits.filter((h) => h.exact);
@@ -62,13 +67,15 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   // um código de concorrente igual; se um código de concorrente corresponde a
   // vários filtros Starfil, mostra só esses para a pessoa escolher.
   const exactStarfil = exact.filter((h) => !h.matchedBrand);
-  if (exactStarfil.length === 1) redirect(`/produto/${exactStarfil[0].slug}`);
-  if (exact.length === 1) redirect(`/produto/${exact[0].slug}`);
+  // Todo código de filtro tem número: "Scania" ou "Wega" nunca abrem um produto direto.
+  const looksLikeCode = /\d/.test(q);
+  if (looksLikeCode && exactStarfil.length === 1) redirect(`/produto/${exactStarfil[0].slug}`);
+  if (looksLikeCode && exact.length === 1) redirect(`/produto/${exact[0].slug}`);
   // Um texto como "C3 1.2" vira o código "C312" e acha códigos parecidos sem sentido:
   // quando o texto de aplicação acha algo, mostra só os códigos que casaram de verdade.
   // Com correspondência exata, mostra só ela; os parecidos (pg_trgm) só aparecem quando não há exata.
   const codeHits = exact.length ? exact : textHits.length ? hits.filter((h) => h.partial) : hits;
-  const found = codeHits.length + textHits.length > 0;
+  const found = codeHits.length + textHits.length + links.length > 0;
 
   return (
     <Shell q={q}>
@@ -85,6 +92,21 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
         <p className="text-muted">
           Confira o código ou <Link href="/veiculos" className="text-brand-dark underline">busque pelo veículo</Link>.
         </p>
+      )}
+      {links.length > 0 && exact.length === 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-display text-lg font-bold">Montadoras e veículos</h2>
+          <ul className="flex flex-wrap gap-2">
+            {links.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="flex flex-col rounded-lg border border-line px-3 py-2 no-underline hover:border-brand">
+                  <span className="font-semibold">{l.label}</span>
+                  {l.detail && <span className="text-xs text-muted">{l.detail}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {exact.length > 1 && <p className="text-muted">Confira a aplicação de cada um para escolher o certo.</p>}
       {exact.length === 0 && codeHits.length > 0 && (
