@@ -336,4 +336,8 @@ const POSITION_FIELDS: Record<Position, true> = {
   combustivel: true,
   direcao: true,
   kit: true,
+  hidraulico: true,
+  separador_agua: true,
+  secador_freio: true,
+  separador_ar_oleo: true,
 };

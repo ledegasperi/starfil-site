@@ -21,6 +21,7 @@ export const segmentEnum = pgEnum("segment", [
   "onibus",
   "trator",
   "colheitadeira",
+  "industrial",
 ]);
 
 /** Posição em que o filtro é montado no veículo (colunas da planilha). */
@@ -32,6 +33,10 @@ export const positionEnum = pgEnum("position", [
   "combustivel",
   "direcao",
   "kit",
+  "hidraulico",
+  "separador_agua",
+  "secador_freio",
+  "separador_ar_oleo",
 ]);
 
 export const productStatusEnum = pgEnum("product_status", [

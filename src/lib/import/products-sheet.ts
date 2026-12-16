@@ -75,7 +75,7 @@ export function parseSpecHeader(h: string): { key: string; label: string; unit: 
 const TABS = ["PRODUTOS", "ESPECIFICACOES", "EQUIVALENCIAS"];
 
 /** O Excel guarda 100,5 como número e ele chega aqui como "100.5": volta para vírgula. */
-function decimalComma(v: string) {
+export function decimalComma(v: string) {
   return /^-?\d+\.\d+$/.test(v) ? v.replace(".", ",") : v;
 }
 
@@ -175,6 +175,77 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
       specValues: specs.filter((s) => s.value !== null).length,
       fields: new Set(specs.map((s) => s.key)).size,
       refs: refs.length,
+    },
+  };
+}
+
+/**
+ * Planilha de especificações da Starfil ("Produtos-specs.xlsx", 16/12/2026):
+ * Starfil, descrições (PT/ES/EN), grupo, campos de lançamento e as medidas
+ * Altura, Diâmetro Externo, Diâmetro Interno, Largura, Comprimento (mm),
+ * Rosca, Peso e Peso Bruto (kg). Múltiplo não vai para o site.
+ * O "*" no fim do código sai; "-" conta como vazio (pedido do Leandro).
+ */
+const SPEC_BASE_COLUMNS: Record<string, string> = {
+  ALTURA: "Altura (mm)",
+  "DIAMETRO EXTERNO": "Diâmetro externo (mm)",
+  "DIAMETRO INTERNO": "Diâmetro interno (mm)",
+  LARGURA: "Largura (mm)",
+  COMPRIMENTO: "Comprimento (mm)",
+  ROSCA: "Rosca",
+  PESO: "Peso (kg)",
+  "PESO BRUTO": "Peso bruto (kg)",
+};
+
+export function isSpecsBaseSheet(sheet: SheetRows) {
+  const h = (sheet.rows[0] ?? []).map((c) => plain(c ?? ""));
+  return h.includes("STARFIL") && h.includes("ALTURA") && h.includes("DESCRICAO DO PRODUTO");
+}
+
+export function parseSpecsBase(sheets: SheetRows[]): ProductSheetResult {
+  const issues: ImportIssue[] = [];
+  const products = new Map<string, ProductRow>();
+  const specs = new Map<string, SpecRow>();
+  for (const sheet of sheets.filter(isSpecsBaseSheet)) {
+    const header = sheet.rows[0].map((c) => plain(c ?? ""));
+    const codeCol = header.indexOf("STARFIL");
+    const typeCol = header.indexOf("DESCRICAO DO PRODUTO");
+    const specCols = header
+      .map((h, i) => ({ i, def: SPEC_BASE_COLUMNS[h] ? parseSpecHeader(SPEC_BASE_COLUMNS[h]) : null }))
+      .filter((c): c is { i: number; def: NonNullable<ReturnType<typeof parseSpecHeader>> } => !!c.def);
+    sheet.rows.slice(1).forEach((r, k) => {
+      const row = k + 2;
+      const code = (r[codeCol] ?? "").replace(/\*/g, "").replace(/\s+/g, "");
+      if (!code || code === "-") return;
+      const norm = normalizeCode(code);
+      const type = (r[typeCol] ?? "").trim();
+      const position = type && type !== "-" ? positionFromType(type) : null;
+      if (type && type !== "-" && !position) issues.push({ sheet: sheet.name, row, level: "aviso", message: `Tipo "${type}" não reconhecido` });
+      if (!products.has(norm)) products.set(norm, { row, code, position, description: null, status: null, replacedBy: null });
+      specCols.forEach(({ i, def }, sort) => {
+        const raw = (r[i] ?? "").trim();
+        if (!raw || /^-+$/.test(raw)) return;
+        const value = decimalComma(raw);
+        const prev = specs.get(`${norm}|${def.key}`);
+        if (prev && prev.value !== value) {
+          issues.push({ sheet: sheet.name, row, level: "aviso", message: `${code} aparece de novo com ${def.label} diferente (${prev.value} e ${value}): ficou o último` });
+        }
+        specs.set(`${norm}|${def.key}`, { row, code, key: def.key, label: def.label, unit: def.unit, value, sort: sort + 1 });
+      });
+    });
+  }
+  const specList = [...specs.values()];
+  return {
+    products: [...products.values()],
+    specs: specList,
+    refs: [],
+    issues,
+    stats: {
+      products: products.size,
+      specProducts: new Set(specList.map((s) => normalizeCode(s.code))).size,
+      specValues: specList.length,
+      fields: new Set(specList.map((s) => s.key)).size,
+      refs: 0,
     },
   };
 }

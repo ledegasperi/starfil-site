@@ -30,6 +30,11 @@ const POSITION_COL: Record<Position, string> = {
   combustivel: "COMBUSTÍVEL2",
   direcao: "DIREÇÃO",
   kit: "KIT",
+  // Sem coluna na planilha de aplicações: ficam de fora do rascunho
+  hidraulico: "",
+  separador_agua: "",
+  secador_freio: "",
+  separador_ar_oleo: "",
 };
 
 const SHEETS: DraftSheet[] = ["AUTO", "CAMINHÃO", "ONIBUS", "TRATOR", "COLHEITADEIRA", "OUTROS"];

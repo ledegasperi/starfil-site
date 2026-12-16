@@ -50,6 +50,13 @@
       "when": 1797445792394,
       "tag": "0006_remove_unidades_por_caixa",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797447803341,
+      "tag": "0007_novos_tipos_e_industrial",
+      "breakpoints": true
     }
   ]
 }

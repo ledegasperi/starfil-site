@@ -42,6 +42,20 @@ const CANONICAL: Record<string, string> = {
   "JAC MOTORS": "JAC",
   "MASSEY": "Massey Ferguson",
   "INGERSOLL RAND": "Ingersoll Rand",
+  "INGERSOLL": "Ingersoll Rand",
+  "INGERSOLL-RAND": "Ingersoll Rand",
+  "NEWHOLLAND": "New Holland",
+  "JONH DEERE": "John Deere",
+  "SLC/JOHN DEERE": "John Deere",
+  "VOLKS": "Volkswagen",
+  "AGCO": "AGCO",
+  "ATLAS-COPCO": "Atlas Copco",
+  "ATLAS COPCO": "Atlas Copco",
+  "VALMET/VALTRA": "Valtra",
+  "CASE/CASE IH": "Case",
+  "CASE IH": "Case",
+  "FIATALLIS": "Fiat Allis",
+  "FIAT ALLIS": "Fiat Allis",
 };
 
 /** Siglas que ficam em maiúsculas. */
@@ -74,7 +88,7 @@ export function isKnownManufacturer(name: string): boolean {
 }
 
 export function canonicalManufacturer(name: string): string {
-  const p = plain(name);
+  const p = plain(name).replace(/\s*\/\s*/g, "/");
   if (CANONICAL[p]) return CANONICAL[p];
   return p
     .split(" ")

@@ -94,9 +94,14 @@ export function isEquivalenceSheet(sheet: SheetRows): boolean {
 export function positionFromType(type: string): Position | null {
   const t = plain(type);
   if (t.includes("KIT")) return "kit";
+  if (t.includes("SECADOR")) return "secador_freio";
+  if (t.includes("SEPARADOR") && t.includes("AGUA")) return "separador_agua";
+  if (t.includes("SEPARADOR") && t.includes("OLEO")) return "separador_ar_oleo";
+  if (t.includes("PRIMARIO") && t.includes("SECUNDARIO")) return "kit";
   if (t.includes("OLEO") || t.includes("LUBRIFICANTE")) return "lubrificante";
   if (t.includes("COMBUSTIVEL")) return "combustivel";
-  if (t.includes("DIRECAO") || t.includes("HIDRAULICO")) return "direcao";
+  if (t.includes("DIRECAO")) return "direcao";
+  if (t.includes("HIDRAULICO")) return "hidraulico";
   if (t.includes("CABINE") || t.includes("AR CONDICIONADO")) return "ar_cabine";
   if (t.includes("SECUNDARIO") || t.includes("SEGURANCA")) return "ar_seguranca";
   if (/\bAR\b/.test(t)) return "ar_primario";

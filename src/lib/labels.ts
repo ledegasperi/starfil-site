@@ -4,6 +4,7 @@ export const SEGMENTS = {
   onibus: "Ônibus",
   trator: "Tratores",
   colheitadeira: "Colheitadeiras",
+  industrial: "Industrial e construção",
 } as const;
 
 export type Segment = keyof typeof SEGMENTS;
@@ -15,6 +16,10 @@ export const POSITIONS = {
   lubrificante: "Filtro de óleo",
   combustivel: "Filtro de combustível",
   direcao: "Filtro da direção hidráulica",
+  hidraulico: "Filtro hidráulico",
+  separador_agua: "Filtro separador de água",
+  secador_freio: "Filtro secador do freio",
+  separador_ar_oleo: "Filtro separador ar/óleo",
   kit: "Kit",
 } as const;
 
@@ -28,6 +33,10 @@ export const POSITION_ORDER: Position[] = [
   "lubrificante",
   "combustivel",
   "direcao",
+  "hidraulico",
+  "separador_agua",
+  "secador_freio",
+  "separador_ar_oleo",
   "kit",
 ];
 
@@ -71,6 +80,10 @@ export const POSITION_SLUGS: Record<Position, string> = {
   lubrificante: "oleo",
   combustivel: "combustivel",
   direcao: "direcao-hidraulica",
+  hidraulico: "hidraulico",
+  separador_agua: "separador-de-agua",
+  secador_freio: "secador-do-freio",
+  separador_ar_oleo: "separador-ar-oleo",
   kit: "kit",
 };
 

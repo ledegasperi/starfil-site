@@ -5,14 +5,50 @@ import { requireUser } from "@/lib/auth";
 import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, existingSummary } from "@/lib/import/apply";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
-import { hasProductSheets, parseProductSheets } from "@/lib/import/products-sheet";
+import { isBaseGeralSheet, parseBaseGeral } from "@/lib/import/base-geral";
+import { hasProductSheets, isSpecsBaseSheet, parseProductSheets, parseSpecsBase } from "@/lib/import/products-sheet";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
 import { readWorkbook } from "@/lib/import/xlsx";
+
+// A base geral tem 23 mil linhas: a gravação pode passar de 1 minuto no servidor
+export const maxDuration = 300;
 
 async function parse(token: string) {
   const up = await readPendingUpload(token);
   if (!up) return null;
   const sheets = await readWorkbook(up.data);
+  if (sheets.some(isBaseGeralSheet)) {
+    const parsed = parseBaseGeral(sheets);
+    const st = parsed.stats;
+    const issues = [
+      ...(st.rowsWithoutCode
+        ? [{ sheet: "", row: 0, level: "aviso" as const, message: `${st.rowsWithoutCode} linhas sem código Starfil (${st.eansWithoutCode} EANs diferentes) ficaram de fora` }]
+        : []),
+      ...parsed.issues,
+    ];
+    return {
+      name: up.name,
+      parsed: { issues },
+      kind: "base_geral" as const,
+      cards: [
+        { label: "Filtros", value: st.codes },
+        { label: "Veículos", value: st.vehicles },
+        { label: "Aplicações", value: st.applications },
+        { label: "Equivalências de marcas", value: st.competitorRefs },
+        { label: "Números originais", value: st.originalRefs },
+        { label: "Códigos com * (tirado)", value: st.starsRemoved },
+        { label: "Linhas sem código Starfil", value: st.rowsWithoutCode },
+      ],
+      codes: parsed.equiv.products.map((p) => p.code),
+      apply: async (userId: number, overwrite: boolean) => {
+        // Equivalências somam às da base ABC (as marcas das duas bases se completam)
+        const first = await applyEquivalenceImport(parsed.equiv, { fileName: up.name, userId, overwrite: false });
+        await applyLegacyImport(parsed.legacy, { fileName: up.name, userId, mode: overwrite ? "merge" : "add" });
+        if (parsed.products.specs.length) await applyProductSheets(parsed.products, { fileName: up.name, userId, overwrite });
+        return first;
+      },
+    };
+  }
   if (sheets.some(isEquivalenceSheet)) {
     const parsed = parseEquivalenceWorkbook(sheets);
     return {
@@ -30,7 +66,7 @@ async function parse(token: string) {
     };
   }
   const legacy = parseLegacyWorkbook(sheets);
-  const prod = hasProductSheets(sheets) ? parseProductSheets(sheets) : null;
+  const prod = sheets.some(isSpecsBaseSheet) ? parseSpecsBase(sheets) : hasProductSheets(sheets) ? parseProductSheets(sheets) : null;
   const hasApps = legacy.stats.vehicles > 0;
   const hasProd = !!prod && prod.products.length + prod.specs.length > 0;
   // Abas que outra parte da importação lê não são "ignoradas"
@@ -102,7 +138,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
   const hasProd = "hasProd" in r && r.hasProd;
   const ex = await existingSummary(r.codes);
   const existingWhat = [
-    kind === "aplicacoes" && ex.withApplications > 0 && `${ex.withApplications} com aplicações`,
+    (kind === "aplicacoes" || kind === "base_geral") && ex.withApplications > 0 && `${ex.withApplications} com aplicações`,
     kind === "equivalencias" && ex.withRefs > 0 && `${ex.withRefs} com equivalências`,
     hasProd && ex.withSpecs > 0 && `${ex.withSpecs} com especificações`,
   ].filter(Boolean);
@@ -119,7 +155,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
         <Link href="/admin/importar" className="text-sm text-muted">‹ Outra planilha</Link>
         <h1 className="font-display text-2xl font-bold">Conferir: {name}</h1>
         <p className="text-muted">
-          {kind === "equivalencias"
+          {kind === "base_geral"
+            ? "Base de dados geral: aplicações, equivalências, originais e EAN"
+            : kind === "equivalencias"
             ? "Base de equivalências e números originais"
             : [kind === "aplicacoes" && "Aplicações por veículo", hasProd && "Produtos e especificações"].filter(Boolean).join(" + ")}
         </p>
@@ -152,7 +190,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
               <label className="flex items-start gap-2">
                 <input type="radio" name="sobrescrever" value="sim" required className="mt-1" />
                 <span>
-                  <b>Sim</b>: a planilha vale. {kind === "aplicacoes" && "As aplicações desses filtros são trocadas pelas da planilha. "}
+                  <b>Sim</b>: a planilha vale.{" "}
+                  {(kind === "aplicacoes" || kind === "base_geral") && "As aplicações desses filtros são trocadas pelas da planilha. "}
+                  {kind === "base_geral" && "Equivalências e originais desta base somam aos que já existem. "}
                   {kind === "equivalencias" && "As equivalências desses filtros são trocadas pelas da planilha. "}
                   {hasProd && "Campos e especificações preenchidos substituem os atuais; “-” apaga. "}
                 </span>

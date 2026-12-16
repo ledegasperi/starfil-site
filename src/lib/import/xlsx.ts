@@ -7,6 +7,8 @@ function cellText(v: ExcelJS.CellValue): string {
   if (typeof v === "number") return String(v);
   if (typeof v === "boolean") return v ? "1" : "0";
   if (v instanceof Date) {
+    // Ano digitado numa célula formatada como data (2006 vira 28/06/1905): volta ao número
+    if (v.getUTCFullYear() < 1910) return String(Math.round((v.getTime() - Date.UTC(1899, 11, 30)) / 86_400_000));
     // Datas formatadas no Excel: guardamos mês/ano, que é o que interessa para a faixa de anos.
     return `${v.getUTCMonth() + 1}/${v.getUTCFullYear()}`;
   }
@@ -26,10 +28,13 @@ export async function readWorkbook(data: ArrayBuffer | Buffer): Promise<SheetRow
   const out: SheetRows[] = [];
   wb.eachSheet((ws) => {
     const rows: string[][] = [];
-    for (let r = 1; r <= ws.rowCount; r++) {
+    // rowCount/columnCount percorrem a aba inteira a cada leitura: calcula uma vez só
+    const rowCount = ws.rowCount;
+    const columnCount = ws.columnCount;
+    for (let r = 1; r <= rowCount; r++) {
       const row = ws.getRow(r);
       const cells: string[] = [];
-      for (let c = 1; c <= Math.max(row.cellCount, ws.columnCount); c++) {
+      for (let c = 1, n = Math.max(row.cellCount, columnCount); c <= n; c++) {
         cells.push(cellText(row.getCell(c).value).replace(/[\r\n\t]+/g, " ").trim());
       }
       rows.push(cells);

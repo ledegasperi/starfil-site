@@ -74,7 +74,7 @@ export async function salvarEspecificacoes(formData: FormData) {
   const rows = rowsOf(formData, ["label", "value", "unit"]).filter((r) => !r.remove && r.label && r.value);
   const seen = new Set<string>();
   const values = rows
-    .map((r, i) => ({ productId: id, key: slugify(r.label).replace(/-/g, "_"), label: r.label, value: r.value, unit: orNull(r.unit), sort: i }))
+    .map((r, i) => ({ productId: id, key: slugify(r.label), label: r.label, value: r.value, unit: orNull(r.unit), sort: i }))
     .filter((v) => v.key && !seen.has(v.key) && seen.add(v.key));
   await db.transaction(async (tx) => {
     await tx.delete(productSpecs).where(eq(productSpecs.productId, id));
