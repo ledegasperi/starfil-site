@@ -115,21 +115,24 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
           )}
           {product.description && <p className="text-lg leading-relaxed text-muted">{product.description}</p>}
 
-          <section aria-labelledby="specs" className="mt-2">
-            <h2 id="specs" className="mb-2 font-display text-lg font-bold">Especificações</h2>
-            {specs.length ? (
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[15px]">
-                {specs.map((s) => (
-                  <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1.5">
-                    <dt className="text-muted">{s.label}</dt>
-                    <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-muted">Especificações técnicas em breve.</p>
-            )}
-          </section>
+          {/* Kit: as especificações ficam no quadro de cada filtro do kit */}
+          {(kitParts.length === 0 || specs.length > 0) && (
+            <section aria-labelledby="specs" className="mt-2">
+              <h2 id="specs" className="mb-2 font-display text-lg font-bold">Especificações</h2>
+              {specs.length ? (
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-[15px]">
+                  {specs.map((s) => (
+                    <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1.5">
+                      <dt className="text-muted">{s.label}</dt>
+                      <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="text-muted">Especificações técnicas em breve.</p>
+              )}
+            </section>
+          )}
         </div>
       </div>
 
