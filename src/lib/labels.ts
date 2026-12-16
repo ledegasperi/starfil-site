@@ -25,6 +25,21 @@ export const POSITIONS = {
 
 export type Position = keyof typeof POSITIONS;
 
+/** Nome curto do tipo, para listas compactas. */
+export const SHORT_POSITIONS: Record<Position, string> = {
+  ar_primario: "Ar",
+  ar_seguranca: "Ar segurança",
+  ar_cabine: "Cabine",
+  lubrificante: "Óleo",
+  combustivel: "Combustível",
+  direcao: "Direção",
+  hidraulico: "Hidráulico",
+  separador_agua: "Separador de água",
+  secador_freio: "Secador do freio",
+  separador_ar_oleo: "Separador ar/óleo",
+  kit: "Kit",
+};
+
 /** Ordem de exibição das posições num veículo. */
 export const POSITION_ORDER: Position[] = [
   "ar_primario",

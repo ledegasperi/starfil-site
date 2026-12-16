@@ -1,7 +1,24 @@
 "use client";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Fragment, useMemo, useState } from "react";
 
-export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string };
+export type OtherFilter = { code: string; slug: string; type: string };
+export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string; others: OtherFilter[] };
+
+/** Os outros filtros Starfil do veículo: tipo curto e código, com link. */
+function Others({ list }: { list: OtherFilter[] }) {
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+      <span className="text-muted">Outros filtros do veículo:</span>
+      {list.map((o) => (
+        <Link key={o.slug + o.type} href={`/produto/${o.slug}`} className="whitespace-nowrap no-underline hover:underline">
+          <span className="text-muted">{o.type}</span> <b>{o.code}</b>
+        </Link>
+      ))}
+    </div>
+  );
+}
 export type AppGroup = { manufacturer: string; rows: AppRow[] };
 
 function plain(s: string) {
@@ -107,13 +124,22 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                   </thead>
                   <tbody>
                     {g.rows.map((r, j) => (
-                      <tr key={j} className="border-t border-line align-top">
-                        <td className="px-4 py-2 font-medium">{r.model}</td>
-                        <td className="px-4 py-2">{r.engine ?? "–"}</td>
-                        <td className="px-4 py-2 text-muted">{r.version || "–"}</td>
-                        <td className="whitespace-nowrap px-4 py-2">{r.years}</td>
-                        <td className="px-4 py-2 text-muted">{r.segment}</td>
-                      </tr>
+                      <Fragment key={j}>
+                        <tr className="border-t border-line align-top">
+                          <td className="px-4 pt-2 pb-2 font-medium">{r.model}</td>
+                          <td className="px-4 py-2">{r.engine ?? "–"}</td>
+                          <td className="px-4 py-2 text-muted">{r.version || "–"}</td>
+                          <td className="whitespace-nowrap px-4 py-2">{r.years}</td>
+                          <td className="px-4 py-2 text-muted">{r.segment}</td>
+                        </tr>
+                        {r.others.length > 0 && (
+                          <tr>
+                            <td colSpan={5} className="px-4 pb-2.5 pt-0">
+                              <Others list={r.others} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))}
                   </tbody>
                 </table>
@@ -128,6 +154,7 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                         <span className="whitespace-nowrap text-sm">{r.years}</span>
                       </div>
                       {r.version && <span className="text-sm text-muted">{r.version}</span>}
+                      <Others list={r.others} />
                     </li>
                   ))}
                 </ul>

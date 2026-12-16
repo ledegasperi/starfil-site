@@ -193,6 +193,11 @@ export async function getProductBySlug(slug: string) {
         yearTo: vehicles.yearTo,
         monthTo: vehicles.monthTo,
         position: applications.position,
+        // Os outros filtros Starfil do mesmo veículo
+        others: sql<{ code: string; slug: string; position: Position }[] | null>`(
+          select json_agg(json_build_object('code', p2.code, 'slug', p2.slug, 'position', a2.position) order by a2.position, p2.code_norm)
+          from ${applications} a2 join ${products} p2 on p2.id = a2.product_id
+          where a2.vehicle_id = ${vehicles.id} and a2.product_id <> ${product.id})`,
       })
       .from(applications)
       .innerJoin(vehicles, eq(vehicles.id, applications.vehicleId))
