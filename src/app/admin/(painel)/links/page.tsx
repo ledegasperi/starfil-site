@@ -3,8 +3,9 @@ import { headers } from "next/headers";
 import { db } from "@/db";
 import { previewLinks } from "@/db/schema";
 import { sitePublic } from "@/lib/preview";
-import { cancelarLink, gerarLink } from "./actions";
+import { cancelarLink, gerarLink, reativarLink } from "./actions";
 import { CopyLink } from "./copy-link";
+import { DeleteLink } from "./delete-link";
 
 const fmt = (d: Date) => d.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 const input = "h-11 rounded-lg border border-line bg-white px-3 text-[15px]";
@@ -35,7 +36,7 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
       <p className="text-muted">
         {sitePublic()
           ? "O site está aberto ao público (SITE_PUBLIC=1): os links não são necessários."
-          : "O site está fechado: sem um link válido aparece a tela “em construção”. Quem está logado no admin vê tudo."}
+          : "O site está fechado: sem um link válido aparece a tela “em construção”. Quem está logado no admin vê tudo. Um link reativado volta a valer com o mesmo endereço."}
       </p>
 
       <form action={gerarLink} className="flex flex-wrap items-end gap-3 rounded-xl border border-line p-5">
@@ -88,8 +89,20 @@ export default async function LinksPage({ searchParams }: PageProps<"/admin/link
                     </form>
                   </>
                 ) : (
-                  <span className="text-sm text-muted">Sem acesso</span>
+                  <form action={reativarLink} className="flex flex-wrap items-center gap-2 text-sm text-muted">
+                    <input type="hidden" name="id" value={l.id} />
+                    <span>Reativar por</span>
+                    <input name="dias" type="number" min={0} defaultValue={2} aria-label="Dias" className="h-9 w-16 rounded-md border border-line bg-white px-2" />d
+                    <input name="horas" type="number" min={0} max={23} defaultValue={0} aria-label="Horas" className="h-9 w-16 rounded-md border border-line bg-white px-2" />h
+                    <input name="minutos" type="number" min={0} max={59} defaultValue={0} aria-label="Minutos" className="h-9 w-16 rounded-md border border-line bg-white px-2" />min
+                    <button type="submit" className="h-9 rounded-md border border-line px-3 font-semibold text-ink hover:border-brand hover:text-brand">
+                      Reativar
+                    </button>
+                  </form>
                 )}
+                <span className="ml-auto">
+                  <DeleteLink id={l.id} />
+                </span>
               </li>
             );
           })}
