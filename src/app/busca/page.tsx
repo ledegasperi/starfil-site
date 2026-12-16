@@ -6,7 +6,7 @@ import { SearchBox } from "@/components/search-box";
 import { searchApplicationText, searchCode } from "@/lib/catalog";
 import { suggest } from "@/lib/suggest";
 import { splitCodes } from "@/lib/codes";
-import { POSITIONS } from "@/lib/labels";
+import { POSITION_ORDER, POSITIONS } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Busca", robots: { index: false } };
 
@@ -54,7 +54,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
   }
 
   const [hits, textHits, related] = q
-    ? await Promise.all([searchCode(q), searchApplicationText(q, 60), suggest(q)])
+    ? await Promise.all([searchCode(q), searchApplicationText(q, 200), suggest(q)])
     : [[], [], []];
   // Montadoras, veículos e marcas que batem com o texto ("Scania" → Scania e seus modelos)
   const links = related.filter((s) => s.group === "Montadoras" || s.group === "Veículos" || s.group === "Marcas");
@@ -132,20 +132,39 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
       </ul>
       {textHits.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-display text-lg font-bold">Filtros com aplicação em “{q}”</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {textHits.map((h) => (
-              <li key={h.productId}>
-                <Link href={`/produto/${h.slug}`} className="flex flex-col gap-1 rounded-xl border border-line p-4 no-underline hover:border-brand">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-brand-dark">
-                    {h.position ? POSITIONS[h.position] : "Filtro"}
+          <h2 className="font-display text-lg font-bold">
+            Filtros com aplicação em “{q}” <span className="text-base font-normal text-muted">({textHits.length})</span>
+          </h2>
+          {[...POSITION_ORDER, null].map((pos) => {
+            const items = textHits.filter((h) => h.position === pos);
+            if (!items.length) return null;
+            return (
+              <details key={pos ?? "outros"} className="group rounded-xl border border-line" open={textHits.length <= 6}>
+                <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                  <span className="font-semibold">{pos ? POSITIONS[pos] : "Outros"}</span>
+                  <span className="text-muted">({items.length})</span>
+                  <span className="ml-auto flex items-center gap-2 text-sm font-semibold text-muted group-hover:text-ink">
+                    <span className="group-open:hidden">Ver filtros</span>
+                    <span className="hidden group-open:inline">Recolher</span>
+                    <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
                   </span>
-                  <span className="font-display text-xl font-bold">{h.code}</span>
-                  <span className="line-clamp-2 text-sm text-muted">{h.vehicle ?? h.summary}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                </summary>
+                <ul className="divide-y divide-line border-t border-line">
+                  {items.map((h) => (
+                    <li key={h.productId}>
+                      <Link
+                        href={`/produto/${h.slug}`}
+                        className="flex items-baseline gap-4 px-4 py-2.5 no-underline hover:bg-paper"
+                      >
+                        <span className="w-28 shrink-0 font-display text-[17px] font-bold">{h.code}</span>
+                        <span className="min-w-0 truncate text-sm text-muted">{h.vehicle ?? h.summary}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
         </section>
       )}
     </Shell>

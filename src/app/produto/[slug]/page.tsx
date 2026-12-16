@@ -140,10 +140,10 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
             return (
               <details key={k.id} id={`kit-${k.slug}`} className="group rounded-2xl border border-line">
                 <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                  <span className="font-display text-2xl font-bold">{k.code}</span>
                   <span className="text-sm font-semibold uppercase tracking-wider text-brand-dark">
                     {k.role === "primario" ? "Ar primário" : "Ar de segurança"}
                   </span>
-                  <span className="font-display text-2xl font-bold">{k.code}</span>
                   <span className="text-sm text-muted">
                     {[
                       k.specs.length ? `${k.specs.length} especificaç${k.specs.length === 1 ? "ão" : "ões"}` : null,
