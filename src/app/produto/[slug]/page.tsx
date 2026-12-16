@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApplicationsList } from "@/components/applications-list";
+import { ProductGallery } from "@/components/product-gallery";
 import { getProductBySlug } from "@/lib/catalog";
 import { OLD_CODE_BRAND } from "@/lib/codes";
 import { formatYearRange, POSITION_SLUGS, POSITIONS, SEGMENTS, STATUS_LABELS } from "@/lib/labels";
@@ -215,42 +216,16 @@ function Gallery({ images, code }: { images: Data["images"]; code: string }) {
       <div className="flex aspect-[4/3] items-center justify-center rounded-xl bg-paper text-sm text-muted">Foto em breve</div>
     );
   }
-  const main = photos[0] ?? drawing!;
-  const rest = [...photos.slice(1), ...(drawing && main !== drawing ? [drawing] : [])];
+  const ordered = [...photos, ...(drawing ? [drawing] : [])];
   return (
-    <div className="flex flex-col gap-3">
-      <a href={`/img/${main.hash}-zoom.webp`} className="block overflow-hidden rounded-xl border border-line bg-white">
-        {/* eslint-disable-next-line @next/next/no-img-element -- já otimizada no servidor */}
-        <img
-          src={`/img/${main.hash}-card.webp`}
-          srcSet={`/img/${main.hash}-card.webp 640w, /img/${main.hash}-zoom.webp 1400w`}
-          sizes="(min-width: 768px) 45vw, 100vw"
-          width={640}
-          height={480}
-          alt={`Filtro Starfil ${code}`}
-          className="aspect-[4/3] w-full object-contain"
-        />
-      </a>
-      {rest.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {rest.map((img) => (
-            <li key={img.id}>
-              <a href={`/img/${img.hash}-zoom.webp`} className="block overflow-hidden rounded-lg border border-line bg-white">
-                {/* eslint-disable-next-line @next/next/no-img-element -- já otimizada no servidor */}
-                <img
-                  src={`/img/${img.hash}-thumb.webp`}
-                  width={96}
-                  height={72}
-                  loading="lazy"
-                  alt={img.kind === "desenho" ? `Desenho técnico do filtro ${code}` : `Filtro Starfil ${code}, foto ${img.sort}`}
-                  className="h-[72px] w-24 object-contain"
-                />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ProductGallery
+      images={ordered.map((img, i) => ({
+        id: img.id,
+        hash: img.hash,
+        alt: img.kind === "desenho" ? `Desenho técnico do filtro ${code}` : `Filtro Starfil ${code}${i ? `, foto ${i + 1}` : ""}`,
+        label: img.kind === "desenho" ? "Desenho técnico" : `Foto ${i + 1}`,
+      }))}
+    />
   );
 }
 
