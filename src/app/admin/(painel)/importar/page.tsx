@@ -30,6 +30,13 @@ export default async function ImportarPage({ searchParams }: PageProps<"/admin/i
         entrar e os problemas encontrados.{" "}
         <a href="/modelo-catalogo-starfil.xlsx" className="font-semibold text-brand-dark underline">Baixar planilha-modelo</a>
       </p>
+      <p className="text-muted">
+        Filtros que só têm o texto de aplicação da base ABC:{" "}
+        <a href="/admin/aplicacoes-pendentes" className="font-semibold text-brand-dark underline">
+          baixar planilha pré-preenchida para revisar
+        </a>
+        . Depois de revisada, envie aqui e escolha “Complemento”.
+      </p>
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-dark">{msg}</p>}
       <form action={enviar} className="flex flex-col gap-4 rounded-xl border border-line p-5">
         <label className="flex flex-col gap-2 text-sm font-medium">
