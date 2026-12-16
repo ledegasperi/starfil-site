@@ -142,7 +142,7 @@ export default async function BuscaPage({ searchParams }: PageProps<"/busca">) {
             return (
               <details key={pos ?? "outros"} className="group rounded-xl border border-line">
                 <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-                  <span className="font-semibold">{pos ? POSITIONS[pos] : "Outros"}</span>
+                  <span className="font-semibold text-brand">{pos ? POSITIONS[pos] : "Outros"}</span>
                   <span className="text-muted">({items.length})</span>
                   <span className="ml-auto flex items-center gap-2 text-sm font-semibold text-muted group-hover:text-ink">
                     <span className="group-open:hidden">Ver filtros</span>

@@ -41,7 +41,7 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
         <Link href="/">Início</Link> › <Link href="/catalogo">Catálogo</Link> › <span className="text-ink">{POSITIONS[pos]}</span>
       </nav>
       <h1 className="font-display text-3xl font-bold">
-        {POSITIONS[pos]} <span className="text-lg font-normal text-muted">({list.length})</span>
+        <span className="text-brand">{POSITIONS[pos]}</span> <span className="text-lg font-normal text-muted">({list.length})</span>
       </h1>
       <TypeCatalog rows={rows} />
     </div>
