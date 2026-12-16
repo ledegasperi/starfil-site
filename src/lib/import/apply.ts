@@ -268,22 +268,7 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
       refCount += r.length;
     }
 
-    // Unidades por caixa viram uma especificação
-    const packs = parsed.products
-      .filter((p) => p.packQty)
-      .map((p) => ({
-        productId: idByNorm.get(normalizeCode(p.code))!,
-        key: "multiplo",
-        label: "Unidades por caixa",
-        value: String(p.packQty),
-        sort: 100,
-      }));
-    for (const part of chunks(packs)) {
-      await tx
-        .insert(productSpecs)
-        .values(part)
-        .onConflictDoUpdate({ target: [productSpecs.productId, productSpecs.key], set: { value: sql`excluded.value` } });
-    }
+    // "Múltiplo" (unidades por caixa) da ABC não aparece no site (pedido do Leandro, 16/12/2026).
 
     // Kits: substitui a composição de cada kit da planilha
     const kits = parsed.products.filter((p) => p.kitComponents);
