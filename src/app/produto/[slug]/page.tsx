@@ -132,36 +132,55 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
       </div>
 
       {kitParts.length > 0 && (
-        <section aria-labelledby="kit" className="flex flex-col gap-6">
+        <section aria-labelledby="kit" className="flex flex-col gap-3">
           <h2 id="kit" className="font-display text-2xl font-bold">Filtros do kit</h2>
           {kitParts.map((k) => {
             const comp = k.refs.filter((r) => !r.isOriginal && r.brand !== OLD_CODE_BRAND);
             const orig = k.refs.filter((r) => r.isOriginal);
             return (
-              <article key={k.id} id={`kit-${k.slug}`} className="flex flex-col gap-3 rounded-2xl border border-line p-5">
-                <div className="flex flex-wrap items-baseline gap-3">
+              <details key={k.id} id={`kit-${k.slug}`} className="group rounded-2xl border border-line">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
                   <span className="text-sm font-semibold uppercase tracking-wider text-brand-dark">
                     {k.role === "primario" ? "Ar primário" : "Ar de segurança"}
                   </span>
-                  <Link href={`/produto/${k.slug}`} className="font-display text-2xl font-bold">{k.code}</Link>
+                  <span className="font-display text-2xl font-bold">{k.code}</span>
+                  <span className="text-sm text-muted">
+                    {[
+                      k.specs.length ? `${k.specs.length} especificaç${k.specs.length === 1 ? "ão" : "ões"}` : null,
+                      comp.length ? `${comp.length} equivalência${comp.length === 1 ? "" : "s"}` : null,
+                      orig.length ? `${orig.length} ${orig.length === 1 ? "original" : "originais"}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                  <span className="ml-auto flex items-center gap-2 text-sm font-semibold text-muted group-hover:text-ink">
+                    <span className="group-open:hidden">Ver detalhes</span>
+                    <span className="hidden group-open:inline">Recolher</span>
+                    <span aria-hidden className="transition-transform group-open:rotate-180">▾</span>
+                  </span>
+                </summary>
+                <div className="flex flex-col gap-3 border-t border-line px-5 py-4">
+                  {k.specs.length > 0 && (
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-3">
+                      {k.specs.map((s) => (
+                        <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1">
+                          <dt className="text-muted">{s.label}</dt>
+                          <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {(comp.length > 0 || orig.length > 0) && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {comp.length > 0 && <RefList title="Equivalências" items={comp} />}
+                      {orig.length > 0 && <RefList title="Números originais" items={orig} />}
+                    </div>
+                  )}
+                  <Link href={`/produto/${k.slug}`} className="self-start text-sm font-semibold text-brand-dark underline">
+                    Abrir a página do {k.code}
+                  </Link>
                 </div>
-                {k.specs.length > 0 && (
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[15px] sm:grid-cols-3">
-                    {k.specs.map((s) => (
-                      <div key={s.id} className="flex justify-between gap-3 border-b border-line py-1">
-                        <dt className="text-muted">{s.label}</dt>
-                        <dd className="font-semibold">{s.value}{s.unit ? ` ${s.unit}` : ""}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-                {(comp.length > 0 || orig.length > 0) && (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {comp.length > 0 && <RefList title="Equivalências" items={comp} />}
-                    {orig.length > 0 && <RefList title="Números originais" items={orig} />}
-                  </div>
-                )}
-              </article>
+              </details>
             );
           })}
         </section>
