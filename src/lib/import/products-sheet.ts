@@ -24,11 +24,14 @@ export type ProductRow = {
 
 export type SpecRow = { row: number; code: string; key: string; label: string; unit: string | null; value: string | null; sort: number };
 
+export type RefRow = { row: number; code: string; brand: string; refCode: string; isOriginal: boolean };
+
 export type ProductSheetResult = {
   products: ProductRow[];
   specs: SpecRow[];
+  refs: RefRow[];
   issues: ImportIssue[];
-  stats: { products: number; specProducts: number; specValues: number; fields: number };
+  stats: { products: number; specProducts: number; specValues: number; fields: number; refs: number };
 };
 
 function plain(s: string) {
@@ -69,23 +72,34 @@ export function parseSpecHeader(h: string): { key: string; label: string; unit: 
   return { key: slugify(name), label, unit };
 }
 
+const TABS = ["PRODUTOS", "ESPECIFICACOES", "EQUIVALENCIAS"];
+
+/** O Excel guarda 100,5 como número e ele chega aqui como "100.5": volta para vírgula. */
+function decimalComma(v: string) {
+  return /^-?\d+\.\d+$/.test(v) ? v.replace(".", ",") : v;
+}
+
+/** Códigos de exemplo da planilha-modelo. */
+export const isExampleCode = (code: string) => /^EX\d{3}$/i.test(code.trim());
+
 function headerRow(rows: string[][]) {
   return rows.findIndex((r, i) => i < 10 && r.some((c) => ["CODIGO", "CODIGO STARFIL"].includes(plain(c ?? ""))));
 }
 
 export function hasProductSheets(sheets: SheetRows[]) {
-  return sheets.some((s) => ["PRODUTOS", "ESPECIFICACOES"].includes(plain(s.name)));
+  return sheets.some((s) => TABS.includes(plain(s.name)));
 }
 
 export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
   const issues: ImportIssue[] = [];
   const products: ProductRow[] = [];
   const specs: SpecRow[] = [];
-  const isExample = (code: string) => /^EX\d{3}$/i.test(code);
+  const refs: RefRow[] = [];
+  const isExample = isExampleCode;
 
   for (const sheet of sheets) {
     const name = plain(sheet.name);
-    if (name !== "PRODUTOS" && name !== "ESPECIFICACOES") continue;
+    if (!TABS.includes(name)) continue;
     const h = headerRow(sheet.rows);
     if (h < 0) {
       issues.push({ sheet: sheet.name, row: 0, level: "erro", message: "Cabeçalho não encontrado (coluna CÓDIGO)" });
@@ -104,7 +118,19 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
         continue;
       }
 
-      if (name === "PRODUTOS") {
+      if (name === "EQUIVALENCIAS") {
+        const get = (label: string) => {
+          const idx = header.findIndex((c) => plain(c) === label);
+          return idx < 0 ? "" : (r[idx] ?? "");
+        };
+        const brand = get("MARCA");
+        const refCode = get("CODIGO DA MARCA");
+        if (!brand || !refCode) {
+          issues.push({ sheet: sheet.name, row, level: "erro", message: "Linha sem MARCA ou CÓDIGO DA MARCA: ignorada" });
+          continue;
+        }
+        refs.push({ row, code, brand, refCode, isOriginal: plain(get("TIPO")).startsWith("ORIGINAL") });
+      } else if (name === "PRODUTOS") {
         const get = (label: string) => {
           const idx = header.findIndex((c) => plain(c).startsWith(label));
           return idx < 0 ? "" : (r[idx] ?? "");
@@ -131,7 +157,7 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
           const spec = parseSpecHeader(hcell);
           const raw = r[c] ?? "";
           if (!spec || !raw) return;
-          specs.push({ row, code, ...spec, value: raw === "-" ? null : raw, sort: c });
+          specs.push({ row, code, ...spec, value: raw === "-" ? null : decimalComma(raw), sort: c });
         });
       }
     }
@@ -141,12 +167,14 @@ export function parseProductSheets(sheets: SheetRows[]): ProductSheetResult {
   return {
     products,
     specs,
+    refs,
     issues,
     stats: {
       products: products.length,
       specProducts: specCodes.size,
       specValues: specs.filter((s) => s.value !== null).length,
       fields: new Set(specs.map((s) => s.key)).size,
+      refs: refs.length,
     },
   };
 }

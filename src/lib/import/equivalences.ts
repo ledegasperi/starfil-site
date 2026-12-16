@@ -79,8 +79,16 @@ const INLINE_BRANDS = [
   "BALDWIN", "SAKURA", "PARKER", "VOLVO", "SCANIA", "CUMMINS", "PERKINS", "ATLAS COPCO", "INGERSOLL RAND",
 ];
 
+/**
+ * Base ABC: cabeçalho com "Código STARFIL" e uma coluna por marca. A aba
+ * EQUIVALÊNCIAS da planilha-modelo (uma equivalência por linha, com coluna
+ * MARCA) não é a base ABC e é lida junto com PRODUTOS/ESPECIFICAÇÕES.
+ */
 export function isEquivalenceSheet(sheet: SheetRows): boolean {
-  return sheet.rows.slice(0, 10).some((r) => r.some((c) => /^CODIGO STARFIL$/.test(plain(c ?? ""))));
+  return sheet.rows.slice(0, 10).some((r) => {
+    const cells = r.map((c) => plain(c ?? ""));
+    return cells.includes("CODIGO STARFIL") && !cells.includes("MARCA") && !cells.includes("CODIGO DA MARCA");
+  });
 }
 
 export function positionFromType(type: string): Position | null {

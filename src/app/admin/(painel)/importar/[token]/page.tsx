@@ -8,6 +8,9 @@ import { parseLegacyWorkbook } from "@/lib/import/legacy";
 import { hasProductSheets, parseProductSheets } from "@/lib/import/products-sheet";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
 import { readWorkbook } from "@/lib/import/xlsx";
+import { db } from "@/db";
+import { vehicles } from "@/db/schema";
+import { count } from "drizzle-orm";
 
 async function parse(token: string) {
   const up = await readPendingUpload(token);
@@ -56,6 +59,7 @@ async function parse(token: string) {
     parsed: { issues },
     kind: hasApps || !hasProd ? ("aplicacoes" as const) : ("produtos" as const),
     hasProd,
+    vehicleCount: legacy.stats.vehicles,
     cards,
     apply: async (userId: number, mode: LegacyMode) => {
       let first: { importId: number } | null = null;
@@ -94,6 +98,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
   if (!r) redirect("/admin/importar?erro=expirou");
   const { parsed, name, cards, kind } = r;
   const hasProd = "hasProd" in r && r.hasProd;
+  // Planilha bem menor que o catálogo atual: provavelmente é um complemento
+  const [{ n: currentVehicles }] = await db.select({ n: count() }).from(vehicles);
+  const small = "vehicleCount" in r && kind === "aplicacoes" && r.vehicleCount < currentVehicles / 2;
   const errors = parsed.issues.filter((i) => i.level === "erro");
   const warnings = parsed.issues.filter((i) => i.level === "aviso");
   const summary = new Map<string, number>();
@@ -137,11 +144,16 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
           {kind === "aplicacoes" && (
             <fieldset className="flex flex-col gap-1 text-[15px]">
               <label className="flex items-center gap-2">
-                <input type="radio" name="modo" value="replace" defaultChecked />
+                <input type="radio" name="modo" value="replace" defaultChecked={!small} />
                 Catálogo inteiro: substitui todas as aplicações
               </label>
+              {small && (
+                <span className="text-sm font-semibold text-brand-dark">
+                  Esta planilha tem {"vehicleCount" in r ? r.vehicleCount : 0} veículos e o site tem {currentVehicles}: marcamos “Complemento” para não apagar os outros.
+                </span>
+              )}
               <label className="flex items-center gap-2">
-                <input type="radio" name="modo" value="merge" />
+                <input type="radio" name="modo" value="merge" defaultChecked={small} />
                 Complemento: só os filtros desta planilha
               </label>
             </fieldset>

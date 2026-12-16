@@ -25,6 +25,13 @@ function chunks<T>(arr: T[], size = CHUNK): T[][] {
   return out;
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Produtos de exemplo da planilha-modelo (EX001...) que tenham entrado por engano. */
+async function deleteExampleProducts(tx: Tx) {
+  await tx.delete(products).where(sql`${products.code} ~* '^EX[0-9]{3}$'`);
+}
+
 export type ApplyOptions = { fileName: string; userId?: number | null };
 
 /**
@@ -295,6 +302,7 @@ export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOpt
     const skipped = parsed.skippedCodes.map(normalizeCode);
     for (const part of chunks(skipped)) await tx.delete(products).where(inArray(products.codeNorm, part));
 
+    await deleteExampleProducts(tx);
     return { importId: imp.id, products: ids.length, refs: refCount, kits: kits.length };
   });
 }
@@ -320,6 +328,7 @@ export async function applyProductSheets(parsed: ProductSheetResult, opts: Apply
     const codes = new Map<string, string>();
     for (const p of parsed.products) codes.set(normalizeCode(p.code), p.code);
     for (const s of parsed.specs) if (!codes.has(normalizeCode(s.code))) codes.set(normalizeCode(s.code), s.code);
+    for (const r of parsed.refs) if (!codes.has(normalizeCode(r.code))) codes.set(normalizeCode(r.code), r.code);
     for (const p of parsed.products) if (p.replacedBy && !codes.has(normalizeCode(p.replacedBy))) codes.set(normalizeCode(p.replacedBy), p.replacedBy);
     for (const part of chunks([...codes])) {
       await tx
@@ -358,6 +367,26 @@ export async function applyProductSheets(parsed: ProductSheetResult, opts: Apply
         });
       specCount++;
     }
-    return { importId: imp.id, products: parsed.products.length, specs: specCount };
+    // Equivalências da aba EQUIVALÊNCIAS: somam às que já existem
+    let refCount = 0;
+    for (const part of chunks(parsed.refs)) {
+      const r = await tx
+        .insert(crossReferences)
+        .values(
+          part.map((x) => ({
+            productId: idByNorm.get(normalizeCode(x.code))!,
+            brand: x.brand,
+            code: x.refCode,
+            codeNorm: normalizeCode(x.refCode),
+            isOriginal: x.isOriginal,
+            importId: imp.id,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ id: crossReferences.id });
+      refCount += r.length;
+    }
+    await deleteExampleProducts(tx);
+    return { importId: imp.id, products: parsed.products.length, specs: specCount, refs: refCount };
   });
 }

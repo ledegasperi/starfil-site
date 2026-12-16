@@ -48,6 +48,22 @@ type Field =
   | "cabinLoc"
   | Position;
 
+/** Linhas de exemplo da planilha-modelo (montadora|modelo|motor), ignoradas se ficarem na planilha. */
+const TEMPLATE_EXAMPLES = new Set([
+  "VOLKSWAGEN|GOL|1.0 8V 76CV",
+  "FIAT|LINEA|1.8 16V",
+  "MERCEDES BENZ|AXOR 2533|OM 926 LA 286CV",
+  "SCANIA|K113|DSC11-21 / DSC11-23",
+  "MASSEY FERGUSON|MF4780|SCANIA D11",
+  "JOHN DEERE|W650|6090HZ",
+]);
+
+function isTemplateExample(raw: string[], fromTemplate: boolean) {
+  if (raw.some((c) => /\(exemplo\)/i.test(c))) return true;
+  // Os exemplos usam veículos reais: só vale dentro da planilha-modelo
+  return fromTemplate && TEMPLATE_EXAMPLES.has(raw.slice(0, 3).map((c) => c.trim().toUpperCase()).join("|"));
+}
+
 const SHEET_SEGMENTS: Record<string, Segment> = {
   AUTO: "auto",
   AUTOMOVEIS: "auto",
@@ -187,6 +203,7 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
   let rowCount = 0;
   let sheetCount = 0;
 
+  const fromTemplate = sheets.some((sh) => /planilha-modelo/i.test(sh.rows[0]?.[0] ?? ""));
   for (const sheet of sheets) {
     const segment = SHEET_SEGMENTS[plain(sheet.name).replace(/[^A-Z]/g, "")];
     if (!segment) {
@@ -220,6 +237,11 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
         return idx < 0 ? "" : (raw[idx] ?? "");
       };
 
+      if (isTemplateExample(raw, fromTemplate)) {
+        issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: "Linha de exemplo da planilha-modelo: ignorada" });
+        rowCount--;
+        continue;
+      }
       const model = clean(get("model"));
       if (!model) {
         issues.push({ sheet: sheet.name, row: excelRow, level: "erro", message: "Linha sem modelo: ignorada" });
