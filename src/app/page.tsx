@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { SearchBox } from "@/components/search-box";
 import { VehicleSearch } from "@/components/vehicle-search";
-import { catalogStats } from "@/lib/catalog";
-import { POSITION_ORDER, POSITION_SLUGS, POSITIONS } from "@/lib/labels";
+import { catalogStats, positionsWithProducts } from "@/lib/catalog";
+import { POSITION_SLUGS, POSITIONS } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const stats = await catalogStats();
+  // Só os tipos que têm filtro cadastrado
+  const [stats, types] = await Promise.all([catalogStats(), positionsWithProducts()]);
   return (
     <>
       <section className="bg-ink text-white">
@@ -30,13 +31,13 @@ export default async function Home() {
       <section className="mx-auto max-w-6xl px-4 pb-6 pt-14 sm:px-6">
         <h2 className="mb-5 font-display text-2xl font-bold sm:text-3xl">Navegue por tipo de filtro</h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-          {POSITION_ORDER.map((p) => (
+          {types.map(({ position: p, count }) => (
             <Link
               key={p}
               href={`/catalogo/${POSITION_SLUGS[p]}`}
               className="rounded-xl border border-line p-5 font-semibold no-underline hover:border-brand"
             >
-              {POSITIONS[p]}
+              {POSITIONS[p]} <span className="font-normal text-muted">({count})</span>
             </Link>
           ))}
         </div>

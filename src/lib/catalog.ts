@@ -12,7 +12,7 @@ import {
   vehicles,
 } from "@/db/schema";
 import { normalizeCode } from "@/lib/codes";
-import type { Position, Segment } from "@/lib/labels";
+import { POSITION_ORDER, type Position, type Segment } from "@/lib/labels";
 
 export type CodeMatch = {
   productId: number;
@@ -400,4 +400,15 @@ export async function catalogStats() {
            (select count(*)::int from ${applications}) as applications
   `);
   return r;
+}
+
+/** Tipos com pelo menos um filtro, na ordem de exibição, com a contagem. */
+export async function positionsWithProducts() {
+  const rows = await db
+    .select({ position: products.position, n: sql<number>`count(*)::int` })
+    .from(products)
+    .where(sql`${products.position} is not null`)
+    .groupBy(products.position);
+  const count = new Map(rows.map((r) => [r.position as Position, r.n]));
+  return POSITION_ORDER.filter((p) => (count.get(p) ?? 0) > 0).map((p) => ({ position: p, count: count.get(p)! }));
 }
