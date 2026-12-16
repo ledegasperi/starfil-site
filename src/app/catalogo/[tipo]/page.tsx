@@ -23,12 +23,18 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
       <h1 className="font-display text-3xl font-bold">
         {POSITIONS[pos]} <span className="text-lg font-normal text-muted">({list.length})</span>
       </h1>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
+      <ul className="divide-y divide-line rounded-xl border border-line">
         {list.map((p) => (
           <li key={p.slug}>
-            <Link href={`/produto/${p.slug}`} className="flex flex-col gap-1 rounded-xl border border-line p-4 no-underline hover:border-brand">
-              <span className="font-display text-lg font-bold">{p.code}</span>
-              <span className="text-sm text-muted">{p.vehicles} veículo(s)</span>
+            <Link
+              href={`/produto/${p.slug}`}
+              className={`flex items-baseline gap-4 px-4 py-2.5 no-underline hover:bg-paper ${p.status === "fora_de_linha" ? "text-muted" : ""}`}
+            >
+              <span className="w-28 shrink-0 font-display text-[17px] font-bold">{p.code}</span>
+              <span className="min-w-0 flex-1 truncate text-sm text-muted">{p.sample ?? p.summary ?? ""}</span>
+              <span className="hidden shrink-0 text-sm text-muted sm:inline">
+                {p.vehicles > 0 ? `${p.vehicles} veículo${p.vehicles === 1 ? "" : "s"}` : p.line ? `Linha ${p.line}` : ""}
+              </span>
             </Link>
           </li>
         ))}

@@ -246,7 +246,14 @@ export async function listProductsByPosition(position: Position) {
       code: products.code,
       slug: products.slug,
       status: products.status,
-      vehicles: sql<number>`(select count(*)::int from ${applications} a where a.product_id = ${products.id})`,
+      vehicles: sql<number>`(select count(*)::int from ${applications} a where a.product_id = "products"."id")`,
+      // Alguns veículos, para a linha da lista; sem veículo cadastrado, usa o texto da ABC
+      sample: sql<string | null>`(select string_agg(x.name, ', ') from (
+          select distinct m.name || ' ' || v.model as name from ${applications} a
+          join ${vehicles} v on v.id = a.vehicle_id join ${manufacturers} m on m.id = v.manufacturer_id
+          where a.product_id = "products"."id" order by 1 limit 4) x)`,
+      summary: products.applicationSummary,
+      line: products.line,
     })
     .from(products)
     .where(eq(products.position, position))
