@@ -72,6 +72,10 @@ export const products = pgTable(
     position: positionEnum("position"),
     name: text("name"),
     description: text("description"),
+    /** Linha comercial: Leve, Pesada, Industrial e Marítima, Moto. */
+    line: text("line"),
+    /** Resumo das aplicações em texto livre, como vem na base de equivalências. */
+    applicationSummary: text("application_summary"),
     status: productStatusEnum("status").notNull().default("ativo"),
     replacedById: integer("replaced_by_id"),
     importId: integer("import_id").references(() => imports.id, { onDelete: "set null" }),

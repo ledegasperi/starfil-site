@@ -2,14 +2,17 @@ import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   applications,
+  crossReferences,
   imports,
   manufacturerAliases,
   manufacturers,
   products,
+  productSpecs,
   vehicles,
 } from "@/db/schema";
 import { normalizeCode, productSlug, slugify } from "@/lib/codes";
 import type { Position } from "@/lib/labels";
+import type { EquivResult } from "./equivalences";
 import type { LegacyResult } from "./legacy";
 
 const CHUNK = 1000;
@@ -145,5 +148,99 @@ export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions
       applications: applicationCount,
       manufacturers: names.length,
     };
+  });
+}
+
+/**
+ * Grava a base de equivalências: cria ou atualiza os produtos e substitui as
+ * equivalências (concorrentes e originais) de cada produto que está no arquivo.
+ * Produtos e equivalências que não estão no arquivo ficam como estão.
+ */
+export async function applyEquivalenceImport(parsed: EquivResult, opts: ApplyOptions) {
+  return db.transaction(async (tx) => {
+    const [imp] = await tx
+      .insert(imports)
+      .values({
+        fileName: opts.fileName,
+        kind: "equivalencias",
+        mode: "upsert",
+        userId: opts.userId ?? null,
+        stats: parsed.stats,
+        warnings: parsed.issues,
+      })
+      .returning({ id: imports.id });
+
+    for (const part of chunks(parsed.products, 500)) {
+      await tx
+        .insert(products)
+        .values(
+          part.map((p) => ({
+            code: p.code,
+            codeNorm: normalizeCode(p.code),
+            slug: productSlug(p.code),
+            position: p.position,
+            name: p.typeLabel,
+            line: p.line,
+            applicationSummary: p.applicationSummary,
+            importId: imp.id,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: products.codeNorm,
+          set: {
+            position: sql`coalesce(excluded.position, ${products.position})`,
+            name: sql`coalesce(excluded.name, ${products.name})`,
+            line: sql`coalesce(excluded.line, ${products.line})`,
+            applicationSummary: sql`coalesce(excluded.application_summary, ${products.applicationSummary})`,
+            updatedAt: sql`now()`,
+          },
+        });
+    }
+
+    const idByNorm = new Map<string, number>();
+    for (const part of chunks(parsed.products.map((p) => normalizeCode(p.code)))) {
+      const rows = await tx
+        .select({ id: products.id, codeNorm: products.codeNorm })
+        .from(products)
+        .where(inArray(products.codeNorm, part));
+      rows.forEach((r) => idByNorm.set(r.codeNorm, r.id));
+    }
+    const ids = [...idByNorm.values()];
+    for (const part of chunks(ids)) await tx.delete(crossReferences).where(inArray(crossReferences.productId, part));
+
+    const refValues = parsed.products.flatMap((p) =>
+      p.refs.map((r) => ({
+        productId: idByNorm.get(normalizeCode(p.code))!,
+        brand: r.brand,
+        code: r.code,
+        codeNorm: normalizeCode(r.code),
+        isOriginal: r.isOriginal,
+        importId: imp.id,
+      })),
+    );
+    let refCount = 0;
+    for (const part of chunks(refValues)) {
+      const r = await tx.insert(crossReferences).values(part).onConflictDoNothing().returning({ id: crossReferences.id });
+      refCount += r.length;
+    }
+
+    // Unidades por caixa viram uma especificação
+    const packs = parsed.products
+      .filter((p) => p.packQty)
+      .map((p) => ({
+        productId: idByNorm.get(normalizeCode(p.code))!,
+        key: "multiplo",
+        label: "Unidades por caixa",
+        value: String(p.packQty),
+        sort: 100,
+      }));
+    for (const part of chunks(packs)) {
+      await tx
+        .insert(productSpecs)
+        .values(part)
+        .onConflictDoUpdate({ target: [productSpecs.productId, productSpecs.key], set: { value: sql`excluded.value` } });
+    }
+
+    return { importId: imp.id, products: ids.length, refs: refCount };
   });
 }

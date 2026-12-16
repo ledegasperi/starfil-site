@@ -24,6 +24,13 @@ const CANONICAL: Record<string, string> = {
   "ALFA ROMEO": "Alfa Romeo",
   "ASIA MOTORS": "Asia Motors",
   "SANTA MATILDE": "Santa Matilde",
+  "MERCEDES BENS": "Mercedes-Benz",
+  "MERCEDES": "Mercedes-Benz",
+  "HOHN DEERE": "John Deere",
+  "MASEY FERGUSON": "Massey Ferguson",
+  "KIA MOTOR": "Kia",
+  "INGERSOL RAND": "Ingersoll Rand",
+  "GENERAL ELETRIC": "General Electric",
 };
 
 /** Siglas que ficam em maiúsculas. */

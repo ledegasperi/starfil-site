@@ -21,8 +21,8 @@ export default async function ImportacoesPage({ searchParams }: PageProps<"/admi
               <th className="px-4 py-2">Quando</th>
               <th className="px-4 py-2">Arquivo</th>
               <th className="px-4 py-2">Quem</th>
-              <th className="px-4 py-2">Veículos</th>
-              <th className="px-4 py-2">Aplicações</th>
+              <th className="px-4 py-2">Tipo</th>
+              <th className="px-4 py-2">Resumo</th>
               <th className="px-4 py-2">Avisos</th>
             </tr>
           </thead>
@@ -32,8 +32,12 @@ export default async function ImportacoesPage({ searchParams }: PageProps<"/admi
                 <td className="px-4 py-2">{imp.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
                 <td className="px-4 py-2">{imp.fileName}</td>
                 <td className="px-4 py-2">{user ?? "linha de comando"}</td>
-                <td className="px-4 py-2">{imp.stats.vehicles ?? "–"}</td>
-                <td className="px-4 py-2">{imp.stats.applications ?? "–"}</td>
+                <td className="px-4 py-2">{imp.kind === "equivalencias" ? "Equivalências" : "Aplicações"}</td>
+                <td className="px-4 py-2 text-muted">
+                  {imp.kind === "equivalencias"
+                    ? `${imp.stats.products ?? 0} filtros, ${(imp.stats.competitorRefs ?? 0) + (imp.stats.originalRefs ?? 0)} equivalências`
+                    : `${imp.stats.vehicles ?? 0} veículos, ${imp.stats.applications ?? 0} aplicações`}
+                </td>
                 <td className="px-4 py-2">{imp.warnings.length}</td>
               </tr>
             ))}

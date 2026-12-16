@@ -25,8 +25,10 @@ export default async function ImportarPage({ searchParams }: PageProps<"/admin/i
     <div className="flex max-w-2xl flex-col gap-5">
       <h1 className="font-display text-2xl font-bold">Importar planilha do catálogo</h1>
       <p className="text-muted">
-        Envie a planilha de aplicações no formato atual (abas AUTO, CAMINHÃO, TRATOR, COLHEITADEIRA e ONIBUS). Antes de gravar,
-        você vê um resumo com o que vai entrar e os problemas encontrados. A importação substitui todas as aplicações.
+        Envie a planilha de aplicações (abas AUTO, CAMINHÃO, TRATOR, COLHEITADEIRA e ONIBUS) ou a base de equivalências (coluna
+        “Código STARFIL” e uma coluna por marca). O formato é reconhecido sozinho. Antes de gravar, você vê um resumo com o que vai
+        entrar e os problemas encontrados.{" "}
+        <a href="/modelo-catalogo-starfil.xlsx" className="font-semibold text-brand-dark underline">Baixar planilha-modelo</a>
       </p>
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-dark">{msg}</p>}
       <form action={enviar} className="flex flex-col gap-4 rounded-xl border border-line p-5">

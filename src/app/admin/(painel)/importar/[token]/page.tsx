@@ -2,7 +2,8 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { applyLegacyImport } from "@/lib/import/apply";
+import { applyEquivalenceImport, applyLegacyImport } from "@/lib/import/apply";
+import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
 import { discardPendingUpload, readPendingUpload } from "@/lib/import/uploads";
 import { readWorkbook } from "@/lib/import/xlsx";
@@ -10,7 +11,35 @@ import { readWorkbook } from "@/lib/import/xlsx";
 async function parse(token: string) {
   const up = await readPendingUpload(token);
   if (!up) return null;
-  return { name: up.name, parsed: parseLegacyWorkbook(await readWorkbook(up.data)) };
+  const sheets = await readWorkbook(up.data);
+  if (sheets.some(isEquivalenceSheet)) {
+    const parsed = parseEquivalenceWorkbook(sheets);
+    return {
+      name: up.name,
+      parsed,
+      kind: "equivalencias" as const,
+      cards: [
+        { label: "Filtros", value: parsed.stats.products },
+        { label: "Equivalências de marcas", value: parsed.stats.competitorRefs },
+        { label: "Números originais", value: parsed.stats.originalRefs },
+        { label: "Marcas", value: parsed.stats.brands },
+      ],
+      apply: (userId: number) => applyEquivalenceImport(parsed, { fileName: up.name, userId }),
+    };
+  }
+  const parsed = parseLegacyWorkbook(sheets);
+  return {
+    name: up.name,
+    parsed,
+    kind: "aplicacoes" as const,
+    cards: [
+      { label: "Abas lidas", value: parsed.stats.sheets },
+      { label: "Veículos", value: parsed.stats.vehicles },
+      { label: "Aplicações", value: parsed.stats.applications },
+      { label: "Códigos de filtro", value: parsed.stats.codes },
+    ],
+    apply: (userId: number) => applyLegacyImport(parsed, { fileName: up.name, userId }),
+  };
 }
 
 async function confirmar(formData: FormData) {
@@ -19,7 +48,7 @@ async function confirmar(formData: FormData) {
   const token = String(formData.get("token"));
   const r = await parse(token);
   if (!r) redirect("/admin/importar?erro=expirou");
-  const result = await applyLegacyImport(r.parsed, { fileName: r.name, userId: user.id });
+  const result = await r.apply(user.id);
   await discardPendingUpload(token);
   revalidatePath("/", "layout");
   redirect(`/admin/importacoes?ok=${result.importId}`);
@@ -36,7 +65,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
   const { token } = await params;
   const r = await parse(token);
   if (!r) redirect("/admin/importar?erro=expirou");
-  const { parsed, name } = r;
+  const { parsed, name, cards, kind } = r;
   const errors = parsed.issues.filter((i) => i.level === "erro");
   const warnings = parsed.issues.filter((i) => i.level === "aviso");
   const summary = new Map<string, number>();
@@ -44,18 +73,12 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
     const k = i.message.replace(/"[^"]*"/g, "“…”").replace(/\d{2}\/\d{4}/g, "…").replace(/\d{4}/g, "…");
     summary.set(k, (summary.get(k) ?? 0) + 1);
   }
-  const cards = [
-    { label: "Abas lidas", value: parsed.stats.sheets },
-    { label: "Veículos", value: parsed.stats.vehicles },
-    { label: "Aplicações", value: parsed.stats.applications },
-    { label: "Códigos de filtro", value: parsed.stats.codes },
-  ];
-
   return (
     <div className="flex flex-col gap-6">
       <div>
         <Link href="/admin/importar" className="text-sm text-muted">‹ Outra planilha</Link>
         <h1 className="font-display text-2xl font-bold">Conferir: {name}</h1>
+        <p className="text-muted">{kind === "aplicacoes" ? "Planilha de aplicações por veículo" : "Base de equivalências e números originais"}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-4">
         {cards.map((c) => (
@@ -69,7 +92,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-paper p-4">
         <p className="mr-auto">
           <strong>{errors.length}</strong> linha(s) com erro serão ignoradas e <strong>{warnings.length}</strong> aviso(s).
-          Confirmar substitui todas as aplicações atuais.
+          {kind === "aplicacoes"
+            ? "Confirmar substitui todas as aplicações atuais."
+            : "Confirmar cria ou atualiza os filtros e substitui as equivalências de cada filtro da planilha."}
         </p>
         <form action={cancelar}>
           <input type="hidden" name="token" value={token} />

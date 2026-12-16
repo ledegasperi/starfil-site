@@ -84,6 +84,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
               </Link>
             </p>
           )}
+          {product.line && <p className="text-sm text-muted">Linha {product.line}</p>}
           {product.description && <p className="text-lg leading-relaxed text-muted">{product.description}</p>}
 
           <section aria-labelledby="specs" className="mt-2">
@@ -118,9 +119,14 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
 
       <section aria-labelledby="apps">
         <h2 id="apps" className="mb-3 font-display text-2xl font-bold">
-          Aplicações <span className="text-base font-normal text-muted">({applications.length})</span>
+          Aplicações {applications.length > 0 && <span className="text-base font-normal text-muted">({applications.length})</span>}
         </h2>
-        {applications.length === 0 && <p className="text-muted">Nenhuma aplicação cadastrada.</p>}
+        {applications.length === 0 &&
+          (product.applicationSummary ? (
+            <p className="max-w-3xl leading-relaxed">{product.applicationSummary}</p>
+          ) : (
+            <p className="text-muted">Nenhuma aplicação cadastrada.</p>
+          ))}
         <div className="flex flex-col gap-6">
           {[...byManufacturer].map(([mfr, list]) => (
             <div key={mfr}>

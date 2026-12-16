@@ -1,0 +1,250 @@
+/**
+ * Leitura da base de equivalências da Starfil ("ABC STARFIL.xlsx", 16/12/2026):
+ * uma linha por filtro com código, linha, tipo, múltiplo, aplicação em texto,
+ * números originais e uma coluna por marca concorrente.
+ * Função pura: não toca no banco.
+ */
+import type { ImportIssue } from "@/db/schema";
+import { normalizeCode } from "@/lib/codes";
+import type { Position } from "@/lib/labels";
+import type { SheetRows } from "./legacy";
+import { canonicalManufacturer } from "./manufacturers";
+
+export type EquivProduct = {
+  row: number;
+  sheet: string;
+  code: string;
+  line: string | null;
+  position: Position | null;
+  typeLabel: string | null;
+  packQty: number | null;
+  applicationSummary: string | null;
+  refs: { brand: string; code: string; isOriginal: boolean }[];
+};
+
+export type EquivResult = {
+  products: EquivProduct[];
+  issues: ImportIssue[];
+  stats: { rows: number; products: number; competitorRefs: number; originalRefs: number; brands: number };
+};
+
+function plain(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const FIXED: Record<string, "code" | "line" | "type" | "pack" | "application" | "original"> = {
+  "CODIGO STARFIL": "code",
+  CODIGO: "code",
+  LINHA: "line",
+  TIPO: "type",
+  MULTIPLO: "pack",
+  EMBALAGEM: "pack",
+  APLICACAO: "application",
+  APLICACOES: "application",
+  "N ORIGINAL": "original",
+  "NO ORIGINAL": "original",
+  "Nº ORIGINAL": "original",
+  "NUMERO ORIGINAL": "original",
+  ORIGINAL: "original",
+};
+
+/** Grafia de exibição das marcas das colunas. */
+const BRAND_LABELS: Record<string, string> = {
+  TECFIL: "Tecfil",
+  WEGA: "Wega",
+  DONALDSON: "Donaldson",
+  FLEETGUARD: "Fleetguard",
+  FRAM: "Fram",
+  TURBO: "Turbo",
+  MAHLE: "Mahle",
+  MANN: "Mann",
+  HENGST: "Hengst",
+  VOX: "Vox",
+  JAPANPARTS: "Japanparts",
+  UNIFILTER: "Unifilter",
+};
+
+/** Marcas que aparecem escritas dentro da célula, fora da sua coluna (linha industrial). */
+const INLINE_BRANDS = [
+  "NEW HOLLAND", "JOHN DEERE", "HIFI", "XANFIL", "KELTEC", "ENGEMAI", "CASE", "LIUGONG", "CATERPILLAR", "KOMATSU",
+  "BALDWIN", "SAKURA", "PARKER", "VOLVO", "SCANIA", "CUMMINS", "PERKINS", "ATLAS COPCO", "INGERSOLL RAND",
+];
+
+export function isEquivalenceSheet(sheet: SheetRows): boolean {
+  return sheet.rows.slice(0, 10).some((r) => r.some((c) => /^CODIGO STARFIL$/.test(plain(c ?? ""))));
+}
+
+export function positionFromType(type: string): Position | null {
+  const t = plain(type);
+  if (t.includes("KIT")) return "kit";
+  if (t.includes("OLEO") || t.includes("LUBRIFICANTE")) return "lubrificante";
+  if (t.includes("COMBUSTIVEL")) return "combustivel";
+  if (t.includes("DIRECAO") || t.includes("HIDRAULICO")) return "direcao";
+  if (t.includes("CABINE") || t.includes("AR CONDICIONADO")) return "ar_cabine";
+  if (t.includes("SECUNDARIO") || t.includes("SEGURANCA")) return "ar_seguranca";
+  if (/\bAR\b/.test(t)) return "ar_primario";
+  return null;
+}
+
+function titleCase(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/(^|[\s-])(\p{L})/gu, (_m, a: string, b: string) => a + b.toUpperCase())
+    .trim();
+}
+
+/**
+ * "Citroen : 144499 Fiat : 1310636080 1310636 Peugeot : 1444A0" →
+ * [{Citroen,144499}, {Fiat,1310636080}, {Fiat,1310636}, {Peugeot,1444A0}]
+ */
+export function parseOriginals(text: string): { brand: string; code: string }[] {
+  const out: { brand: string; code: string }[] = [];
+  const re = /([\p{L}][\p{L} .&-]*?)\s*:\s*([^:]*?)(?=\s+[\p{L}][\p{L} .&-]*?\s*:|$)/gu;
+  for (const m of text.matchAll(re)) {
+    const brand = canonicalManufacturer(m[1].replace(/\s+/g, " "));
+    const raw = m[2].replace(/[,;]+\s*$/, "").trim();
+    if (!raw) continue;
+    let parts = raw.split(/\s*[,;/\n]\s*/).filter(Boolean);
+    // Vários números separados só por espaço: separa quando todos parecem códigos inteiros.
+    parts = parts.flatMap((p) => {
+      const toks = p.split(/\s+/);
+      return toks.length > 1 && toks.every((t) => t.length >= 6 && /\d/.test(t)) ? toks : [p];
+    });
+    for (const code of parts) if (normalizeCode(code).length >= 3) out.push({ brand, code });
+  }
+  if (out.length === 0 && text.trim()) {
+    // Sem "Marca :" — às vezes a marca vem colada ("FORD WD5T9601A"), às vezes não vem.
+    const m = text.trim().match(/^([\p{L}]{3,}(?: [\p{L}]{3,})?)\s+(.*\d.*)$/u);
+    const brand = m ? canonicalManufacturer(m[1]) : "Montadora";
+    const rest = m ? m[2] : text.trim();
+    for (const code of rest.split(/[\s,;/]+/).filter((c) => normalizeCode(c).length >= 3)) out.push({ brand, code });
+  }
+  return out;
+}
+
+/** Célula de concorrente: um ou mais códigos; às vezes com outra marca escrita antes. */
+export function parseCompetitorCell(columnBrand: string, cell: string): { brand: string; code: string }[] {
+  const out: { brand: string; code: string }[] = [];
+  for (const piece of cell.split(/\s*\n\s*|\s+\/\s+|\s*;\s*/).map((s) => s.trim()).filter(Boolean)) {
+    const up = plain(piece);
+    const inline = INLINE_BRANDS.find((b) => up.startsWith(b + " "));
+    if (inline) {
+      out.push({ brand: titleCase(inline), code: piece.slice(inline.length).trim() });
+    } else if (normalizeCode(piece).length >= 2) {
+      out.push({ brand: columnBrand, code: piece });
+    }
+  }
+  return out;
+}
+
+export function parseEquivalenceWorkbook(sheets: SheetRows[]): EquivResult {
+  const issues: ImportIssue[] = [];
+  const byCode = new Map<string, EquivProduct>();
+  let rows = 0;
+
+  for (const sheet of sheets) {
+    if (!isEquivalenceSheet(sheet)) continue;
+    const hIdx = sheet.rows.findIndex((r) => r.some((c) => plain(c ?? "") === "CODIGO STARFIL"));
+    const header = sheet.rows[hIdx].map((c) => c ?? "");
+    const cols = header.map((h) => {
+      const p = plain(h).replace(/[º°.]/g, "").replace(/\s+/g, " ").trim();
+      if (FIXED[p]) return { kind: FIXED[p] } as const;
+      if (/ORIGINAL/.test(p)) return { kind: "original" } as const;
+      if (!p) return null;
+      return { kind: "brand", brand: BRAND_LABELS[p] ?? titleCase(h) } as const;
+    });
+
+    for (let i = hIdx + 1; i < sheet.rows.length; i++) {
+      const r = sheet.rows[i].map((c) => (c ?? "").toString().trim());
+      if (r.every((c) => !c)) continue;
+      rows++;
+      const excelRow = i + 1;
+      const get = (k: string) => {
+        const idx = cols.findIndex((c) => c?.kind === k);
+        return idx < 0 ? "" : (r[idx] ?? "");
+      };
+      let code = get("code");
+      if (!code || /^#/.test(code)) {
+        issues.push({ sheet: sheet.name, row: excelRow, level: "erro", message: `Código inválido "${code || "vazio"}": linha ignorada` });
+        continue;
+      }
+      if (code.endsWith("*")) {
+        issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código "${code}" com asterisco: gravado sem o asterisco` });
+        code = code.replace(/\*+$/, "").trim();
+      }
+      const typeLabel = get("type") || null;
+      const position = typeLabel ? positionFromType(typeLabel) : null;
+      const norm = normalizeCode(code);
+
+      const prev = byCode.get(norm);
+      if (prev) {
+        if (position === "kit" && prev.position !== "kit") {
+          issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Kit sem código próprio (repete ${code}): linha ignorada` });
+          continue;
+        }
+        issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código ${code} repetido: equivalências somadas às da linha ${prev.row}` });
+      }
+
+      const refs: EquivProduct["refs"] = [];
+      const original = get("original");
+      if (original) {
+        const parsed = parseOriginals(original);
+        if (parsed.some((o) => o.brand === "Montadora")) {
+          issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Número original sem a marca da montadora: "${original}"` });
+        }
+        parsed.forEach((o) => refs.push({ ...o, isOriginal: true }));
+      }
+      cols.forEach((c, idx) => {
+        if (c?.kind !== "brand" || !r[idx]) return;
+        parseCompetitorCell(c.brand, r[idx]).forEach((x) => refs.push({ ...x, isOriginal: false }));
+      });
+
+      const packRaw = get("pack");
+      const pack = packRaw ? Number(packRaw.replace(",", ".")) : NaN;
+      const entry: EquivProduct = prev ?? {
+        row: excelRow,
+        sheet: sheet.name,
+        code,
+        line: get("line") || null,
+        position,
+        typeLabel,
+        packQty: Number.isFinite(pack) && pack > 0 ? pack : null,
+        applicationSummary: get("application") || null,
+        refs: [],
+      };
+      entry.refs.push(...refs);
+      if (!entry.applicationSummary) entry.applicationSummary = get("application") || null;
+      byCode.set(norm, entry);
+    }
+  }
+
+  // Remove equivalências repetidas no mesmo produto
+  for (const p of byCode.values()) {
+    const seen = new Set<string>();
+    p.refs = p.refs.filter((x) => {
+      const k = `${x.isOriginal}|${x.brand.toUpperCase()}|${normalizeCode(x.code)}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }
+
+  const products = [...byCode.values()];
+  const all = products.flatMap((p) => p.refs);
+  return {
+    products,
+    issues,
+    stats: {
+      rows,
+      products: products.length,
+      competitorRefs: all.filter((x) => !x.isOriginal).length,
+      originalRefs: all.filter((x) => x.isOriginal).length,
+      brands: new Set(all.filter((x) => !x.isOriginal).map((x) => x.brand)).size,
+    },
+  };
+}

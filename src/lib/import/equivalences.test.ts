@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseCompetitorCell, parseEquivalenceWorkbook, parseOriginals, positionFromType } from "./equivalences";
+
+test("lê números originais com marca", () => {
+  assert.deepEqual(parseOriginals("Citroen : 144499 Fiat : 1310636080 Peugeot : 1444A0"), [
+    { brand: "Citroën", code: "144499" },
+    { brand: "Fiat", code: "1310636080" },
+    { brand: "Peugeot", code: "1444A0" },
+  ]);
+  assert.deepEqual(parseOriginals("Renault : 165003077R 165464877R"), [
+    { brand: "Renault", code: "165003077R" },
+    { brand: "Renault", code: "165464877R" },
+  ]);
+  assert.deepEqual(parseOriginals("FORD WD5T9601A"), [{ brand: "Ford", code: "WD5T9601A" }]);
+  assert.deepEqual(parseOriginals("A9075283500"), [{ brand: "Montadora", code: "A9075283500" }]);
+});
+
+test("lê células de concorrente, inclusive com outra marca escrita", () => {
+  assert.deepEqual(parseCompetitorCell("Mann", "C17278/1"), [{ brand: "Mann", code: "C17278/1" }]);
+  assert.deepEqual(parseCompetitorCell("Tecfil", "HIFI SA 18197"), [{ brand: "Hifi", code: "SA 18197" }]);
+  assert.deepEqual(parseCompetitorCell("Wega", "NEW HOLLAND 76303305\n6557616"), [
+    { brand: "New Holland", code: "76303305" },
+    { brand: "Wega", code: "6557616" },
+  ]);
+});
+
+test("tipo vira posição", () => {
+  assert.equal(positionFromType("Filtro do Ar Secundário/Segurança"), "ar_seguranca");
+  assert.equal(positionFromType("Kit Filtro do Ar Primário e Secundário"), "kit");
+  assert.equal(positionFromType("Filtro de Cabine/Ar Condicionado"), "ar_cabine");
+  assert.equal(positionFromType("Filtro do Óleo Lubrificante Cartucho"), "lubrificante");
+  assert.equal(positionFromType("Filtro Hidráulico Direção"), "direcao");
+});
+
+test("planilha: kit repetido é ignorado e asterisco sai do código", () => {
+  const H = ["Código STARFIL", "LINHA", "TIPO", "Múltiplo", "APLICAÇÃO", "Nº ORIGINAL", "TECFIL", "MANN"];
+  const r = parseEquivalenceWorkbook([
+    {
+      name: "Planilha1",
+      rows: [
+        H,
+        ["FSR142", "Pesada", "Filtro do Ar Secundário/Segurança", "4", "Ford Cargo", "Ford : 123456", "ASR142", "CF100"],
+        ["CAB008*", "Leve", "Filtro de Cabine/Ar Condicionado", "", "", "", "ACP008", ""],
+        ["FSR142", "Pesada", "Kit Filtro do Ar Primário e Secundário", "", "", "", "ASR142", ""],
+        ["#NAME?", "Pesada", "Kit", "", "", "", "", ""],
+      ],
+    },
+  ]);
+  assert.equal(r.products.length, 2);
+  assert.equal(r.products[0].packQty, 4);
+  assert.equal(r.products[0].refs.length, 3);
+  assert.equal(r.products[1].code, "CAB008");
+  assert.equal(r.issues.filter((i) => i.level === "erro").length, 1);
+});
