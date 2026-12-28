@@ -32,9 +32,11 @@ export default async function ImportacoesPage({ searchParams }: PageProps<"/admi
                 <td className="px-4 py-2">{imp.createdAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
                 <td className="px-4 py-2">{imp.fileName}</td>
                 <td className="px-4 py-2">{user ?? "linha de comando"}</td>
-                <td className="px-4 py-2">{imp.kind === "equivalencias" ? "Equivalências" : "Aplicações"}</td>
+                <td className="px-4 py-2">{imp.kind === "equivalencias" ? "Equivalências" : imp.kind === "limpeza" ? "Limpeza" : "Aplicações"}</td>
                 <td className="px-4 py-2 text-muted">
-                  {imp.kind === "equivalencias"
+                  {imp.kind === "limpeza"
+                    ? `${imp.stats.merged ?? 0} veículos juntados, ${imp.stats.empty ?? 0} vazios removidos`
+                    : imp.kind === "equivalencias"
                     ? `${imp.stats.products ?? 0} filtros, ${(imp.stats.competitorRefs ?? 0) + (imp.stats.originalRefs ?? 0)} equivalências`
                     : `${imp.stats.vehicles ?? 0} veículos, ${imp.stats.applications ?? 0} aplicações`}
                 </td>
