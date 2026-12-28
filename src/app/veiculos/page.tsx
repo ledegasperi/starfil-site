@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { BackHome } from "@/components/back-home";
-import { CopyCodes } from "@/components/copy-codes";
-import { cellFilters, COLUMNS, FilterCell, FilterLines, usedColumns, type RowFilter } from "@/components/filter-columns";
+import { FilterCell, FilterLines, usedColumns, type RowFilter } from "@/components/filter-columns";
 import { VehicleSearch } from "@/components/vehicle-search";
 import { findVehicles, vehicleOptions } from "@/lib/catalog";
 import { formatYearRange, isSegment, SEGMENTS } from "@/lib/labels";
@@ -81,16 +80,6 @@ type Vehicle = Awaited<ReturnType<typeof findVehicles>>[number];
 const rowFilters = (v: Vehicle): RowFilter[] =>
   v.filters.map((f) => ({ code: f.code, slug: f.slug, position: f.position, image: f.image, outOfLine: f.status === "fora_de_linha" }));
 
-function copyText(v: Vehicle) {
-  const title = `${v.manufacturer} ${v.model}${v.engine ? ` ${v.engine}` : ""}`;
-  return [
-    `${title} (${formatYearRange(v.yearFrom, v.monthFrom, v.yearTo, v.monthTo)})`,
-    ...COLUMNS.map((c) => ({ c, items: cellFilters(rowFilters(v), c.key) }))
-      .filter((x) => x.items.length)
-      .map(({ c, items }) => `${c.long}: ${items.map((f) => f.code).join(", ")}`),
-  ].join("\n");
-}
-
 /** Uma linha por veículo e uma coluna por tipo de filtro (cartões no celular). */
 function VehicleTable({ list }: { list: Vehicle[] }) {
   const rows = list.map((v) => ({ v, filters: rowFilters(v) }));
@@ -109,9 +98,6 @@ function VehicleTable({ list }: { list: Vehicle[] }) {
                   {c.label}
                 </th>
               ))}
-              <th className="px-3 py-2">
-                <span className="sr-only">Copiar</span>
-              </th>
             </tr>
           </thead>
           <tbody className="zebra">
@@ -131,7 +117,6 @@ function VehicleTable({ list }: { list: Vehicle[] }) {
                 {cols.map((c) => (
                   <FilterCell key={c.key} filters={filters} col={c} />
                 ))}
-                <td className="px-3 py-2">{filters.length > 0 && <CopyCodes text={copyText(v)} />}</td>
               </tr>
             ))}
           </tbody>
@@ -148,11 +133,6 @@ function VehicleTable({ list }: { list: Vehicle[] }) {
             </div>
             {(v.version || v.fuel) && <span className="text-sm text-muted">{[v.version, v.fuel].filter(Boolean).join(" · ")}</span>}
             <FilterLines filters={filters} />
-            {filters.length > 0 && (
-              <span className="mt-1">
-                <CopyCodes text={copyText(v)} />
-              </span>
-            )}
           </li>
         ))}
       </ul>
