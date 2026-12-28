@@ -16,6 +16,7 @@ import type { Position } from "@/lib/labels";
 import type { EquivResult } from "./equivalences";
 import type { LegacyResult } from "./legacy";
 import type { ProductSheetResult } from "./products-sheet";
+import { buildVehicleIndex, diffFilters, type ExistingApp } from "./vehicle-match";
 
 const CHUNK = 1000;
 
@@ -36,11 +37,15 @@ export type ApplyOptions = { fileName: string; userId?: number | null };
 
 /**
  * replace: a planilha é o catálogo inteiro e substitui todas as aplicações.
- * merge (sobrescrever): substitui as aplicações dos filtros que estão nela e
- * mantém as dos outros.
- * add (não sobrescrever): não apaga nada; só soma o que ainda não existe.
+ * merge: substitui as aplicações dos filtros que estão nela e mantém as dos
+ * outros (usado pela base geral, que traz a frota inteira de cada filtro).
+ * update (sobrescrever): casa cada linha com o veículo que já existe; nos tipos
+ * de filtro que a linha preenche, os códigos da planilha substituem os do site.
+ * Os tipos que a linha deixa vazios ficam como estão.
+ * add (não sobrescrever): casa os veículos do mesmo jeito, não apaga nada e só
+ * soma os filtros que o veículo ainda não tem.
  */
-export type LegacyMode = "replace" | "merge" | "add";
+export type LegacyMode = "replace" | "merge" | "update" | "add";
 
 /**
  * Quantos códigos do arquivo já existem no site e com que dados, para a
@@ -188,6 +193,11 @@ export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions
       await tx.execute(sql`delete from ${vehicles} v where not exists (select 1 from ${applications} a where a.vehicle_id = v.id)`);
     }
 
+    if (mode === "update" || mode === "add") {
+      const r = await applyByVehicle(tx, parsed, { productId, mfrId, importId: imp.id, overwrite: mode === "update" });
+      return { importId: imp.id, products: productValues.length, vehicles: r.newVehicles, applications: r.applications, manufacturers: names.length };
+    }
+
     // Veículos: reaproveita o que já existe igual (nunca duplica)
     const vehicleId = new Map<string, number>();
     for (const v of await tx.select().from(vehicles)) vehicleId.set(vehicleKey(v), v.id);
@@ -244,6 +254,135 @@ export async function applyLegacyImport(parsed: LegacyResult, opts: ApplyOptions
       manufacturers: names.length,
     };
   });
+}
+
+function vehicleValue(v: LegacyResult["vehicles"][number], manufacturerId: number, importId: number) {
+  return {
+    segment: v.segment,
+    manufacturerId,
+    model: v.model,
+    modelSlug: slugify(v.model),
+    engine: v.engine,
+    version: v.version,
+    fuel: v.fuel,
+    yearFrom: v.yearFrom,
+    monthFrom: v.monthFrom,
+    yearTo: v.yearTo,
+    monthTo: v.monthTo,
+    cabinFilterLocation: v.cabinFilterLocation,
+    importId,
+    sourceRow: v.row,
+  };
+}
+
+async function loadVehicleIndex(q: Tx | typeof db) {
+  const list = await q.select().from(vehicles);
+  return buildVehicleIndex(list.map((v) => ({ ...v, exactKey: vehicleKey(v) })));
+}
+
+async function loadApps(q: Tx | typeof db) {
+  const byVehicle = new Map<number, (ExistingApp & { id: number })[]>();
+  for (const a of await q
+    .select({ id: applications.id, vehicleId: applications.vehicleId, productId: applications.productId, position: applications.position })
+    .from(applications))
+    byVehicle.set(a.vehicleId, [...(byVehicle.get(a.vehicleId) ?? []), a]);
+  return byVehicle;
+}
+
+/** Grava a planilha casando cada linha com o veículo que já existe (modos update e add). */
+async function applyByVehicle(
+  tx: Tx,
+  parsed: LegacyResult,
+  ctx: { productId: Map<string, number>; mfrId: (name: string) => number; importId: number; overwrite: boolean },
+) {
+  const index = await loadVehicleIndex(tx);
+  const apps = await loadApps(tx);
+  const segmentOf = new Map((await tx.select({ id: vehicles.id, segment: vehicles.segment }).from(vehicles)).map((v) => [v.id, v.segment]));
+
+  // Linhas sem par no site viram veículos novos (linhas iguais entre si viram um só)
+  const newByKey = new Map<string, ReturnType<typeof vehicleValue>>();
+  const targetsOf = parsed.vehicles.map((v) => {
+    const value = vehicleValue(v, ctx.mfrId(v.manufacturer), ctx.importId);
+    const key = vehicleKey(value);
+    const ids = index.match({ ...value, exactKey: key });
+    if (!ids.length && !newByKey.has(key)) newByKey.set(key, value);
+    return { v, ids, key };
+  });
+  const newId = new Map<string, number>();
+  for (const part of chunks([...newByKey])) {
+    const inserted = await tx.insert(vehicles).values(part.map(([, value]) => value)).returning({ id: vehicles.id });
+    part.forEach(([key], i) => newId.set(key, inserted[i].id));
+  }
+
+  // Filtros da planilha por veículo do site (várias linhas podem cair no mesmo)
+  const wanted = new Map<number, Map<number, Position>>();
+  const onibus = new Set<number>();
+  for (const t of targetsOf) {
+    const ids = t.ids.length ? t.ids : [newId.get(t.key)!];
+    for (const id of ids) {
+      const m = wanted.get(id) ?? new Map<number, Position>();
+      for (const f of t.v.filters) m.set(ctx.productId.get(normalizeCode(f.code))!, f.position);
+      wanted.set(id, m);
+      // A base geral junta "Caminhões e Ônibus": a planilha de ônibus corrige a linha
+      if (t.v.segment === "onibus" && segmentOf.get(id) === "caminhao") onibus.add(id);
+    }
+  }
+
+  const deleteIds: number[] = [];
+  const values: { vehicleId: number; productId: number; position: Position }[] = [];
+  for (const [vehicleId, filters] of wanted) {
+    const existing = apps.get(vehicleId) ?? [];
+    const positions = new Set(filters.values());
+    // Sobrescrever: sai o que a planilha troca (os tipos que ela preenche e os mesmos códigos em outro tipo)
+    const replaced = ctx.overwrite ? existing.filter((a) => positions.has(a.position) || filters.has(a.productId)) : [];
+    deleteIds.push(...replaced.map((a) => a.id));
+    const kept = new Set(existing.filter((a) => !replaced.includes(a)).map((a) => a.productId));
+    for (const [productId, position] of filters) if (!kept.has(productId)) values.push({ vehicleId, productId, position });
+  }
+  for (const part of chunks(deleteIds)) await tx.delete(applications).where(inArray(applications.id, part));
+  let applicationCount = 0;
+  for (const part of chunks(values)) {
+    const r = await tx.insert(applications).values(part).onConflictDoNothing().returning({ id: applications.id });
+    applicationCount += r.length;
+  }
+  if (ctx.overwrite) for (const part of chunks([...onibus])) await tx.update(vehicles).set({ segment: "onibus" }).where(inArray(vehicles.id, part));
+  return { newVehicles: newId.size, applications: applicationCount };
+}
+
+/**
+ * Confronta a planilha com o site sem gravar nada: quantas linhas casam com um
+ * veículo que já existe, quantas trazem filtros novos ou diferentes, e quantas
+ * são veículos novos.
+ */
+export async function compareLegacy(parsed: LegacyResult) {
+  const index = await loadVehicleIndex(db);
+  const apps = await loadApps(db);
+  const mfr = new Map<string, number>();
+  for (const m of await db.select().from(manufacturers)) mfr.set(m.slug, m.id);
+  for (const a of await db.select().from(manufacturerAliases)) mfr.set(slugify(a.alias), a.manufacturerId);
+  const prod = new Map<string, number>();
+  for (const p of await db.select({ id: products.id, codeNorm: products.codeNorm }).from(products)) prod.set(p.codeNorm, p.id);
+
+  const out = { rows: parsed.vehicles.length, matched: 0, same: 0, adds: 0, conflicts: 0, fewer: 0, newVehicles: 0, newCodes: new Set<string>() };
+  for (const v of parsed.vehicles) {
+    for (const f of v.filters) if (!prod.has(normalizeCode(f.code))) out.newCodes.add(f.code);
+    const mId = mfr.get(slugify(v.manufacturer)) ?? null;
+    const value = mId == null ? null : vehicleValue(v, mId, 0);
+    const ids = value ? index.match({ ...value, exactKey: vehicleKey(value) }) : [];
+    if (!ids.length) {
+      out.newVehicles++;
+      continue;
+    }
+    out.matched++;
+    const sheet = v.filters.flatMap((f) => (prod.has(normalizeCode(f.code)) ? [{ productId: prod.get(normalizeCode(f.code))!, position: f.position }] : []));
+    const d = diffFilters(sheet, ids.flatMap((id) => apps.get(id) ?? []));
+    const extra = v.filters.length - sheet.length; // códigos que nem existem ainda
+    if (d.conflicts) out.conflicts++;
+    else if (d.added + extra) out.adds++;
+    else if (d.missing) out.fewer++;
+    else out.same++;
+  }
+  return { ...out, newCodes: [...out.newCodes].sort() };
 }
 
 /**

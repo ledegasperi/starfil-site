@@ -2,7 +2,7 @@ import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, existingSummary } from "@/lib/import/apply";
+import { applyEquivalenceImport, applyLegacyImport, applyProductSheets, compareLegacy, existingSummary } from "@/lib/import/apply";
 import { isEquivalenceSheet, parseEquivalenceWorkbook } from "@/lib/import/equivalences";
 import { parseLegacyWorkbook } from "@/lib/import/legacy";
 import { isBaseGeralSheet, parseBaseGeral } from "@/lib/import/base-geral";
@@ -64,19 +64,32 @@ async function parse(token: string) {
       apply: (userId: number, overwrite: boolean) => applyEquivalenceImport(parsed, { fileName: up.name, userId, overwrite }),
     };
   }
-  const legacy = parseLegacyWorkbook(sheets);
+  const legacy = parseLegacyWorkbook(sheets, { fileName: up.name });
   const prod = sheets.some(isSpecsBaseSheet) ? parseSpecsBase(sheets) : hasProductSheets(sheets) ? parseProductSheets(sheets) : null;
   const hasApps = legacy.stats.vehicles > 0;
   const hasProd = !!prod && prod.products.length + prod.specs.length > 0;
   // Abas que outra parte da importação lê não são "ignoradas"
   const legacyIssues = legacy.issues.filter((i) => !(i.row === 0 && /^(LEIA|PRODUTOS|ESPECIFICA)/i.test(i.sheet)));
   const issues = [...(hasApps || !hasProd ? legacyIssues : []), ...(prod?.issues ?? [])];
+  // Confronto com o que já está no site (veículo a veículo)
+  const cmp = hasApps ? await compareLegacy(legacy) : null;
   const cards = [
     ...(hasApps || !hasProd
       ? [
-          { label: "Veículos", value: legacy.stats.vehicles },
+          { label: "Veículos na planilha", value: legacy.stats.vehicles },
           { label: "Aplicações", value: legacy.stats.applications },
           { label: "Códigos nas aplicações", value: legacy.stats.codes },
+        ]
+      : []),
+    ...(cmp
+      ? [
+          { label: "Veículos que já estão no site", value: cmp.matched },
+          { label: "… iguais ao site", value: cmp.same },
+          { label: "… com filtros a acrescentar", value: cmp.adds },
+          { label: "… com código diferente no mesmo tipo", value: cmp.conflicts },
+          { label: "… com menos filtros que o site", value: cmp.fewer },
+          { label: "Veículos novos", value: cmp.newVehicles },
+          { label: "Códigos que ainda não existem", value: cmp.newCodes.length },
         ]
       : []),
     ...(hasProd
@@ -92,6 +105,7 @@ async function parse(token: string) {
     parsed: { issues },
     kind: hasApps || !hasProd ? ("aplicacoes" as const) : ("produtos" as const),
     hasProd,
+    newCodes: cmp?.newCodes ?? [],
     cards,
     codes: [
       ...(hasApps ? legacy.vehicles.flatMap((v) => v.filters.map((f) => f.code)) : []),
@@ -99,7 +113,8 @@ async function parse(token: string) {
     ],
     apply: async (userId: number, overwrite: boolean) => {
       let first: { importId: number } | null = null;
-      if (hasApps || !hasProd) first = await applyLegacyImport(legacy, { fileName: up.name, userId, mode: overwrite ? "merge" : "add" });
+      // Veículo a veículo: nunca apaga as aplicações de um filtro em outros veículos
+      if (hasApps || !hasProd) first = await applyLegacyImport(legacy, { fileName: up.name, userId, mode: overwrite ? "update" : "add" });
       if (hasProd) {
         const r = await applyProductSheets(prod!, { fileName: up.name, userId, overwrite });
         first ??= r;
@@ -190,7 +205,9 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
                 <input type="radio" name="sobrescrever" value="sim" required className="mt-1" />
                 <span>
                   <b>Sim</b>: a planilha vale.{" "}
-                  {(kind === "aplicacoes" || kind === "base_geral") && "As aplicações desses filtros são trocadas pelas da planilha. "}
+                  {kind === "aplicacoes" &&
+                    "Nos veículos que já estão no site, os códigos da planilha substituem os do site nos tipos de filtro que a linha preenche; os tipos que ela deixa vazios ficam como estão. "}
+                  {kind === "base_geral" && "As aplicações desses filtros são trocadas pelas da planilha. "}
                   {kind === "base_geral" && "Equivalências e originais desta base somam aos que já existem. "}
                   {kind === "equivalencias" && "As equivalências desses filtros são trocadas pelas da planilha. "}
                   {hasProd && "Campos e especificações preenchidos substituem os atuais; “-” apaga. "}
@@ -200,6 +217,7 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
                 <input type="radio" name="sobrescrever" value="nao" required className="mt-1" />
                 <span>
                   <b>Não</b>: mantém o que já existe e só adiciona o que é novo (aplicações, equivalências e campos vazios).
+                  {kind === "aplicacoes" && " Os veículos que já existem só ganham os filtros que ainda não têm."}
                 </span>
               </label>
             </fieldset>
@@ -209,6 +227,12 @@ export default async function ConferirPage({ params }: PageProps<"/admin/importa
           </button>
         </form>
       </div>
+
+      {"newCodes" in r && r.newCodes && r.newCodes.length > 0 && (
+        <p className="rounded-xl border border-line p-4 text-[15px]">
+          <b>Códigos que ainda não existem no site</b> (serão criados sem foto, equivalências ou medidas): {r.newCodes.join(", ")}
+        </p>
+      )}
 
       {summary.size > 0 && (
         <section className="flex flex-col gap-3">

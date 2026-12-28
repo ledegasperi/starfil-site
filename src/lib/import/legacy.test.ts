@@ -72,3 +72,38 @@ test("aba sem MONTADORA: linhas com montadora na 1ª coluna são deslocadas", ()
     { position: "ar_seguranca", code: "FSR830" },
   ]);
 });
+
+test("tira o * (e o •) dos códigos em vez de descartá-los", () => {
+  const r = parseLegacyWorkbook([
+    { name: "TRATOR", rows: [HEADER, ["AGRALE", "1065", "OM352", "83", ">", "", "Diesel", "", "CAB351*", "FPA183", "FSR213*•", "", "", "", ""]] },
+  ]);
+  assert.deepEqual(
+    r.vehicles[0].filters.map((f) => f.code),
+    ["CAB351", "FPA183", "FSR213"],
+  );
+  assert.equal(r.issues.filter((i) => i.message.includes("suspeito")).length, 0);
+});
+
+test("planilha de uma aba só: a linha vem do nome do arquivo, e a coluna OUTROS pelo código", () => {
+  const H = ["Montadora", "Modelo", "Motor", "Ano de", "Até", "Descrição", "Combustível", "Local Ar Cabine", "Ar Cabine", "Primário", "Secundário", "Lubrificante", "Combustível ", "Direção", "Outros"];
+  const r = parseLegacyWorkbook(
+    [
+      {
+        name: "Planilha1",
+        rows: [
+          H,
+          ["AGRALE", "490", "MWM D229/4", "80", ">", "Trator", "-", "", "", "FPA195", "FSR820", "", "", "", "FPA195KIT"],
+          ["NEW HOLLAND", "TC57", "", "", "", "Colheitadeira", "-", "", "CAB442*", "FPA4736", "", "", "", "", "CAB441*"],
+        ],
+      },
+    ],
+    { fileName: "Agrícola.xlsx" },
+  );
+  assert.deepEqual(r.vehicles.map((v) => [v.segment, v.version]), [["trator", null], ["colheitadeira", null]]);
+  assert.deepEqual(r.vehicles[0].filters.map((f) => `${f.position}:${f.code}`), ["ar_primario:FPA195", "ar_seguranca:FSR820", "kit:FPA195KIT"]);
+  assert.deepEqual(r.vehicles[1].filters.map((f) => `${f.position}:${f.code}`), ["ar_cabine:CAB442", "ar_primario:FPA4736", "ar_cabine:CAB441"]);
+  const bus = parseLegacyWorkbook([{ name: "Planilha1", rows: [H, ["SCANIA", "K113", "DSC11", "1997", ">", "", "Diesel", "", "", "FPA184", "FSR840", "", "", "FH36", ""]] }], { fileName: "Ônibus.xlsx" });
+  assert.equal(bus.vehicles[0].segment, "onibus");
+  const auto = parseLegacyWorkbook([{ name: "Planilha1", rows: [H, ["FIAT", "Uno", "1.0", "2010", ">", "", "Flex", "", "", "FPL2201", "", "", "", "", ""]] }], { fileName: "Automóvel 1.xlsx" });
+  assert.equal(auto.vehicles[0].segment, "auto");
+});

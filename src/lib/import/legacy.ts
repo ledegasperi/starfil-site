@@ -46,6 +46,7 @@ type Field =
   | "version"
   | "fuel"
   | "cabinLoc"
+  | "other"
   | Position;
 
 /** Linhas de exemplo da planilha-modelo (montadora|modelo|motor), ignoradas se ficarem na planilha. */
@@ -124,12 +125,19 @@ function mapHeader(header: string[]): (Field | null)[] {
         return "ar_cabine";
       case "AR PRIMARIO":
       case "AR":
+      case "PRIMARIO":
         return "ar_primario";
       case "AR SEGURANCA":
+      case "SECUNDARIO":
+      case "AR SECUNDARIO":
         return "ar_seguranca";
       case "LUBRIFICANTE":
+      case "LUBRIFICANTE 1":
+      case "LUBRIFICANTE 2":
       case "OLEO":
         return "lubrificante";
+      case "OUTROS":
+        return "other";
       case "COMBUSTIVEL2":
       case "FILTRO COMBUSTIVEL":
         return "combustivel";
@@ -205,7 +213,8 @@ const CODE_RE = /^[A-Z]{1,5}[0-9][A-Z0-9/.\-]*$/i;
 function splitCellCodes(cell: string): string[] {
   return cell
     .split(/\s*[,;+]\s*|\s+\/\s+|\s+(?:ou|e)\s+/i)
-    .map((s) => s.trim())
+    // O "*" (e o "•" que às vezes vem junto) é marcação da Starfil, não faz parte do código
+    .map((s) => s.replace(/[*•]/g, "").trim())
     .filter((s) => s && s !== "-");
 }
 
@@ -214,16 +223,45 @@ function clean(v: string | undefined): string | null {
   return s === "" || s === "-" ? null : s;
 }
 
-export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
+/**
+ * Planilha de uma aba só com nome genérico ("Planilha1"): a linha vem do nome
+ * do arquivo, como nas planilhas da Starfil "Ônibus.xlsx", "Automóvel 1.xlsx"
+ * e "Agrícola.xlsx". Na agrícola, a coluna DESCRIÇÃO diz se é trator ou colheitadeira.
+ */
+function segmentFromFileName(fileName: string): Segment | "agricola" | null {
+  const p = plain(fileName.replace(/\.[a-z0-9]+$/i, "")).replace(/[^A-Z ]/g, " ");
+  if (/\bAGRICOLA/.test(p)) return "agricola";
+  if (/\bAUTOMOVE/.test(p)) return "auto";
+  for (const w of p.split(/\s+/)) if (SHEET_SEGMENTS[w]) return SHEET_SEGMENTS[w];
+  return null;
+}
+
+/** Coluna OUTROS: o tipo sai do próprio código (kit, cabine, primário...). */
+export function positionFromCodePrefix(code: string): Position | null {
+  const c = code.toUpperCase();
+  if (/\/?KIT$/.test(c)) return "kit";
+  if (/^(CAB|FAC)\d/.test(c)) return "ar_cabine";
+  if (/^FSR\d/.test(c)) return "ar_seguranca";
+  if (/^(FPA|FRP|FPL|FTL|FPE|AL)\d/.test(c)) return "ar_primario";
+  if (/^(FLO|FLB|FLM|FL|PEL|PSL|PL)\d/.test(c)) return "lubrificante";
+  if (/^(FCD|FBC|FC)\d/.test(c)) return "combustivel";
+  if (/^FH\d/.test(c)) return "hidraulico";
+  return null;
+}
+
+export function parseLegacyWorkbook(sheets: SheetRows[], opts: { fileName?: string } = {}): LegacyResult {
   const issues: ImportIssue[] = [];
   const vehicles: LegacyVehicle[] = [];
   let rowCount = 0;
   let sheetCount = 0;
 
   const fromTemplate = sheets.some((sh) => /planilha-modelo/i.test(sh.rows[0]?.[0] ?? ""));
+  const fileSegment = opts.fileName ? segmentFromFileName(opts.fileName) : null;
+  const dataSheets = sheets.filter((sh) => sh.rows.some((r) => r.some((c) => plain(c ?? "") === "MODELO")));
   for (const sheet of sheets) {
-    const segment = SHEET_SEGMENTS[plain(sheet.name).replace(/[^A-Z]/g, "")];
-    if (!segment) {
+    const bySheet: Segment | undefined = SHEET_SEGMENTS[plain(sheet.name).replace(/[^A-Z]/g, "")];
+    const sheetSegment = (bySheet ?? (fileSegment && dataSheets.length === 1 && dataSheets[0] === sheet ? fileSegment : undefined)) as Segment | "agricola" | undefined;
+    if (!sheetSegment) {
       issues.push({ sheet: sheet.name, row: 0, level: "aviso", message: "Aba ignorada: nome não corresponde a um segmento conhecido" });
       continue;
     }
@@ -297,14 +335,19 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
       const filters: LegacyVehicle["filters"] = [];
       for (let c = 0; c < layout.length; c++) {
         const f = layout[c];
-        if (!f || !(f in POSITION_FIELDS)) continue;
+        if (!f || !(f === "other" || f in POSITION_FIELDS)) continue;
         for (const code of splitCellCodes(raw[c] ?? "")) {
+          const position = f === "other" ? positionFromCodePrefix(code) : (f as Position);
+          if (!position) {
+            issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Não deu para saber o tipo de "${code}" na coluna ${header[c] || c + 1}: ignorado` });
+            continue;
+          }
           if (!CODE_RE.test(code)) {
             issues.push({ sheet: sheet.name, row: excelRow, level: "aviso", message: `Código suspeito "${code}" na coluna ${header[c] || c + 1}: ignorado` });
             continue;
           }
           const canon = canonicalStarfilCode(code);
-          filters.push(canon.oldCode ? { position: f as Position, code: canon.code, oldCode: canon.oldCode } : { position: f as Position, code });
+          filters.push(canon.oldCode ? { position, code: canon.code, oldCode: canon.oldCode } : { position, code });
         }
       }
       if (filters.length === 0) {
@@ -312,6 +355,13 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
       }
 
       const fuel = clean(get("fuel"));
+      let version = clean(get("version"));
+      let segment: Segment;
+      if (sheetSegment === "agricola") {
+        // "Trator", "Colheitadeira", "Trator - T9000 SERIES": a categoria sai da descrição
+        segment = /colheit/i.test(version ?? "") ? "colheitadeira" : "trator";
+        version = clean((version ?? "").replace(/^(trator(es)?|colheitadeiras?)\b\s*-?\s*/i, ""));
+      } else segment = sheetSegment;
       vehicles.push({
         sheet: sheet.name,
         row: excelRow,
@@ -319,7 +369,7 @@ export function parseLegacyWorkbook(sheets: SheetRows[]): LegacyResult {
         manufacturer: canonicalManufacturer(manufacturerRaw),
         model,
         engine: clean(get("engine")),
-        version: clean(get("version")),
+        version,
         fuel,
         yearFrom: from.year,
         monthFrom: from.month,
