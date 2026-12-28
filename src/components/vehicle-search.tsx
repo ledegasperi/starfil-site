@@ -86,12 +86,8 @@ export function VehicleSearch({ initial = {}, initialOptions, dark = false }: { 
   const labelCls = `flex flex-col gap-1.5 text-[13px] ${dark ? "text-[#D9D6CF]" : "text-muted"}`;
   const selectCls = "h-12 rounded-lg border border-line bg-white px-3 text-[15px] text-ink disabled:opacity-60";
   const alertCls = "border-2 border-brand ring-2 ring-brand/30";
-  // Só aparecem os campos que já podem ser usados, e só se tiverem opções
+  // Campos ficam desabilitados até poderem ser usados; as listas só têm opções com filtro
   const segs = opts.segments.length ? opts.segments : (Object.keys(SEGMENTS) as Segment[]);
-  const showMaker = !!v.segmento;
-  const showModel = !!v.montadora && opts.models.length > 0;
-  const showYear = !!v.modelo && opts.years.length > 0;
-  const showEngine = !!v.modelo && opts.engines.length > 0;
 
   return (
     <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -113,65 +109,58 @@ export function VehicleSearch({ initial = {}, initialOptions, dark = false }: { 
           ))}
         </select>
       </label>
-      {showMaker && (
-        <label className={labelCls}>
-          Montadora
-          <select
-            ref={makerRef}
-            className={`${selectCls} ${needMaker === "montadora" ? alertCls : ""}`}
-            value={v.montadora ?? ""}
-            aria-invalid={needMaker === "montadora" || undefined}
-            aria-describedby={needMaker ? "vs-need-maker" : undefined}
-            onChange={(e) => set("montadora", e.target.value)}
-          >
-            <option value="">Selecione</option>
-            {opts.manufacturers.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {showModel && (
-        <label className={labelCls}>
-          Modelo
-          <select className={selectCls} value={v.modelo ?? ""} onChange={(e) => set("modelo", e.target.value)}>
-            <option value="">Todos</option>
-            {opts.models.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {showYear && (
-        <label className={labelCls}>
-          Ano
-          <select className={selectCls} value={v.ano ?? ""} onChange={(e) => set("ano", e.target.value)}>
-            <option value="">Todos</option>
-            {opts.years.map((y) => (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {showEngine && (
-        <label className={labelCls}>
-          Motor
-          <select className={selectCls} value={v.motor ?? ""} onChange={(e) => set("motor", e.target.value)}>
-            <option value="">Todos</option>
-            {opts.engines.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <label className={labelCls}>
+        Montadora
+        <select
+          ref={makerRef}
+          className={`${selectCls} ${needMaker === "montadora" ? alertCls : ""}`}
+          value={v.montadora ?? ""}
+          aria-invalid={needMaker === "montadora" || undefined}
+          aria-describedby={needMaker ? "vs-need-maker" : undefined}
+          disabled={!v.segmento}
+          onChange={(e) => set("montadora", e.target.value)}
+        >
+          <option value="">Selecione</option>
+          {opts.manufacturers.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelCls}>
+        Modelo
+        <select className={selectCls} value={v.modelo ?? ""} disabled={!v.montadora} onChange={(e) => set("modelo", e.target.value)}>
+          <option value="">Todos</option>
+          {opts.models.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelCls}>
+        Ano
+        <select className={selectCls} value={v.ano ?? ""} disabled={!v.modelo} onChange={(e) => set("ano", e.target.value)}>
+          <option value="">Todos</option>
+          {opts.years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={labelCls}>
+        Motor
+        <select className={selectCls} value={v.motor ?? ""} disabled={!v.modelo} onChange={(e) => set("motor", e.target.value)}>
+          <option value="">Todos</option>
+          {opts.engines.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
+      </label>
       <button
         type="submit"
         disabled={pending}
