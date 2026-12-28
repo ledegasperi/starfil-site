@@ -1,10 +1,9 @@
 "use client";
-import Link from "next/link";
-import { Fragment, useMemo, useState } from "react";
-import { PhotoHover } from "./photo-hover";
+import { useMemo, useState } from "react";
+import type { Position } from "@/lib/labels";
+import { columnOf, FilterCell, FilterLines, usedColumns, type RowFilter } from "./filter-columns";
 
-export type OtherFilter = { code: string; slug: string; type: string; image: string | null };
-export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string; others: OtherFilter[] };
+export type AppRow = { model: string; engine: string | null; version: string; years: string; segment: string; filters: RowFilter[] };
 
 export type AppGroup = { manufacturer: string; rows: AppRow[] };
 
@@ -12,35 +11,12 @@ function plain(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-function OtherCode({ f }: { f: OtherFilter }) {
-  return (
-    <PhotoHover image={f.image} caption={f.type}>
-      <Link href={`/produto/${f.slug}`} title={`${f.type} ${f.code}`} className="font-semibold no-underline hover:underline">
-        {f.code}
-      </Link>
-    </PhotoHover>
-  );
-}
-
-/** Os outros filtros Starfil do veículo, só os códigos. */
-function Others({ list }: { list: OtherFilter[] }) {
-  if (!list.length) return null;
-  return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-      <span className="text-muted">Filtros compatíveis:</span>
-      {list.map((o) => (
-        <OtherCode key={o.slug + o.type} f={o} />
-      ))}
-    </div>
-  );
-}
-
 /**
  * Aplicações do produto: uma tabela por montadora (cartões no celular) e
  * campo para filtrar. As montadoras vêm sempre recolhidas (pedido do
  * Leandro); ao filtrar, as que têm resultado abrem.
  */
-export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
+export function ApplicationsList({ groups, position }: { groups: AppGroup[]; position: Position | null }) {
   const total = groups.reduce((n, g) => n + g.rows.length, 0);
   const [query, setQuery] = useState("");
   const [toggled, setToggled] = useState<Set<string>>(new Set());
@@ -60,6 +36,11 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
   }, [groups, query]);
 
   const filtering = query.trim().length > 0;
+  // A coluna do filtro aberto fica destacada
+  const mine = position ? columnOf(position).key : null;
+  // As mesmas colunas em todas as montadoras, para as tabelas ficarem alinhadas
+  const allCols = useMemo(() => usedColumns(groups.flatMap((g) => g.rows)), [groups]);
+  const cols = (g: AppGroup) => (void g, allCols);
   const shown = filtered.reduce((n, g) => n + g.rows.length, 0);
   const isOpen = (name: string) => {
     const byDefault = filtering;
@@ -114,46 +95,49 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
             </h3>
             {open && (
               <>
-                {/* Tela larga: tabela */}
-                <table className="hidden w-full table-fixed border-t border-line text-left text-[15px] md:table">
-                  <colgroup>
-                    <col className="w-[20%]" />
-                    <col className="w-[20%]" />
-                    <col />
-                    <col className="w-[17%]" />
-                    <col className="w-[13%]" />
-                  </colgroup>
-                  <thead className="bg-paper text-sm text-muted">
-                    <tr>
-                      <th className="px-4 py-2 font-semibold">Modelo</th>
-                      <th className="px-4 py-2 font-semibold">Motor</th>
-                      <th className="px-4 py-2 font-semibold">Versão</th>
-                      <th className="px-4 py-2 font-semibold">Anos</th>
-                      <th className="px-4 py-2 font-semibold">Linha</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {g.rows.map((r, j) => (
-                      <Fragment key={j}>
-                        {/* Zebra por veículo: a linha "Filtros compatíveis" acompanha a do veículo */}
-                        <tr className={`border-t border-line align-top ${j % 2 ? "bg-[#f9f8f5]" : ""}`}>
-                          <td className="px-4 pt-2 pb-2 font-medium">{r.model}</td>
-                          <td className="px-4 py-2">{r.engine ?? "–"}</td>
-                          <td className="px-4 py-2 text-muted">{r.version || "–"}</td>
-                          <td className="whitespace-nowrap px-4 py-2">{r.years}</td>
-                          <td className="px-4 py-2 text-muted">{r.segment}</td>
+                {/* Tela larga: tabela, uma coluna por tipo de filtro */}
+                <div className="hidden overflow-x-auto border-t border-line md:block">
+                  <table className="w-full table-fixed text-left text-[15px]">
+                    <colgroup>
+                      <col className="w-[24%]" />
+                      <col className="w-[15%]" />
+                      <col className="w-[13%]" />
+                      {allCols.map((c) => (
+                        <col key={c.key} />
+                      ))}
+                    </colgroup>
+                    <thead className="bg-paper text-sm text-muted">
+                      <tr>
+                        <th className="px-4 py-2 font-semibold">Modelo</th>
+                        <th className="px-3 py-2 font-semibold">Motor</th>
+                        <th className="px-3 py-2 font-semibold">Anos</th>
+                        {cols(g).map((c) => (
+                          <th key={c.key} className={`px-3 py-2 font-semibold ${c.key === mine ? "bg-brand/[0.06] text-brand" : ""}`}>
+                            {c.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="zebra">
+                      {g.rows.map((r, j) => (
+                        <tr key={j} className="border-t border-line align-top">
+                          <td className="px-4 py-2">
+                            <span className="font-medium">{r.model}</span>
+                            {r.version && <span className="block text-sm text-muted">{r.version}</span>}
+                          </td>
+                          <td className="px-3 py-2">{r.engine ?? "–"}</td>
+                          <td className="px-3 py-2">
+                            <span className="whitespace-nowrap">{r.years}</span>
+                            <span className="block text-sm text-muted">{r.segment}</span>
+                          </td>
+                          {cols(g).map((c) => (
+                            <FilterCell key={c.key} filters={r.filters} col={c} highlight={c.key === mine} />
+                          ))}
                         </tr>
-                        {r.others.length > 0 && (
-                          <tr className={j % 2 ? "bg-[#f9f8f5]" : ""}>
-                            <td colSpan={5} className="px-4 pb-2.5 pt-0">
-                              <Others list={r.others} />
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    ))}
-                  </tbody>
-                </table>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 {/* Celular: cartões */}
                 <ul className="zebra divide-y divide-line border-t border-line md:hidden">
                   {g.rows.map((r, j) => (
@@ -165,7 +149,7 @@ export function ApplicationsList({ groups }: { groups: AppGroup[] }) {
                         <span className="whitespace-nowrap text-sm">{r.years}</span>
                       </div>
                       {r.version && <span className="text-sm text-muted">{r.version}</span>}
-                      <Others list={r.others} />
+                      <FilterLines filters={r.filters} />
                     </li>
                   ))}
                 </ul>

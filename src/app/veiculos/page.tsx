@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { BackHome } from "@/components/back-home";
-import Link from "next/link";
 import { CopyCodes } from "@/components/copy-codes";
+import { cellFilters, COLUMNS, FilterCell, FilterLines, usedColumns, type RowFilter } from "@/components/filter-columns";
 import { VehicleSearch } from "@/components/vehicle-search";
 import { findVehicles, vehicleOptions } from "@/lib/catalog";
-import { formatYearRange, isSegment, POSITION_ORDER, POSITIONS, SEGMENTS } from "@/lib/labels";
+import { formatYearRange, isSegment, SEGMENTS } from "@/lib/labels";
 
 export const metadata: Metadata = {
   title: "Buscar filtro por veículo",
@@ -59,21 +59,15 @@ export default async function VeiculosPage({ searchParams }: PageProps<"/veiculo
                 : "Nenhum veículo encontrado com esses filtros."
               : `${results.length}${all.length === 200 ? "+" : ""} veículo(s) encontrado(s)${filter.year ? ` para ${filter.year}` : ""}`}
           </p>
-          <ul className="flex flex-col gap-4">
-            {results.map((v) => (
-              <VehicleCard key={v.vehicleId} v={v} />
-            ))}
-          </ul>
+          {results.length > 0 && <VehicleTable list={results} />}
           {others.length > 0 && (
             <details className="rounded-xl border border-dashed border-line p-4">
               <summary className="cursor-pointer font-semibold">
                 {others.length} outra(s) versão(ões) que não cobrem {filter.year}
               </summary>
-              <ul className="mt-4 flex flex-col gap-4 opacity-80">
-                {others.map((v) => (
-                  <VehicleCard key={v.vehicleId} v={v} />
-                ))}
-              </ul>
+              <div className="mt-4 opacity-80">
+                <VehicleTable list={others} />
+              </div>
             </details>
           )}
         </section>
@@ -84,54 +78,84 @@ export default async function VeiculosPage({ searchParams }: PageProps<"/veiculo
 
 type Vehicle = Awaited<ReturnType<typeof findVehicles>>[number];
 
-function VehicleCard({ v }: { v: Vehicle }) {
-  const byPos = POSITION_ORDER.map((p) => ({ p, items: v.filters.filter((f) => f.position === p) })).filter((x) => x.items.length);
+const rowFilters = (v: Vehicle): RowFilter[] =>
+  v.filters.map((f) => ({ code: f.code, slug: f.slug, position: f.position, image: f.image, outOfLine: f.status === "fora_de_linha" }));
+
+function copyText(v: Vehicle) {
   const title = `${v.manufacturer} ${v.model}${v.engine ? ` ${v.engine}` : ""}`;
-  const copyText = [
+  return [
     `${title} (${formatYearRange(v.yearFrom, v.monthFrom, v.yearTo, v.monthTo)})`,
-    ...byPos.map(({ p, items }) => `${POSITIONS[p]}: ${items.map((f) => f.code).join(", ")}`),
+    ...COLUMNS.map((c) => ({ c, items: cellFilters(rowFilters(v), c.key) }))
+      .filter((x) => x.items.length)
+      .map(({ c, items }) => `${c.long}: ${items.map((f) => f.code).join(", ")}`),
   ].join("\n");
+}
+
+/** Uma linha por veículo e uma coluna por tipo de filtro (cartões no celular). */
+function VehicleTable({ list }: { list: Vehicle[] }) {
+  const rows = list.map((v) => ({ v, filters: rowFilters(v) }));
+  const cols = usedColumns(rows);
   return (
-    <li className="rounded-xl border border-line p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-xl font-bold">
-          {v.manufacturer} {v.model} <span className="font-medium text-muted">{v.engine}</span>
-        </h2>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-muted">
-            {formatYearRange(v.yearFrom, v.monthFrom, v.yearTo, v.monthTo)} · {SEGMENTS[v.segment]}
-          </span>
-          {byPos.length > 0 && <CopyCodes text={copyText} />}
-        </div>
-      </div>
-      {(v.version || v.fuel) && <p className="mt-1 text-sm text-muted">{[v.version, v.fuel].filter(Boolean).join(" · ")}</p>}
-      <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {byPos.map(({ p, items }) => (
-          <div key={p} className="flex flex-col gap-1.5">
-            <dt className="text-xs font-semibold uppercase tracking-wider text-brand-dark">
-              {POSITIONS[p]}
-              {p === "ar_cabine" && v.cabinFilterLocation ? ` (local ${v.cabinFilterLocation})` : ""}
-            </dt>
-            <dd className="flex flex-wrap gap-2">
-              {items.map((f) => (
-                <Link
-                  key={f.slug}
-                  href={`/produto/${f.slug}`}
-                  className={`flex items-center gap-2 rounded-lg border border-line p-1.5 pr-3 no-underline hover:border-brand ${f.status === "fora_de_linha" ? "text-muted line-through" : "text-ink"}`}
-                >
-                  {f.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/img/${f.image}-thumb.webp`} alt="" width={48} height={36} loading="lazy" className="h-9 w-12 rounded object-contain" />
-                  ) : (
-                    <span className="h-9 w-12 rounded bg-paper" aria-hidden />
-                  )}
-                  <span className="font-display text-[15px] font-bold">{f.code}</span>
-                </Link>
+    <>
+      <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+        <table className="w-full text-left text-[15px]">
+          <thead className="bg-paper text-sm text-muted">
+            <tr>
+              <th className="px-4 py-2 font-semibold">Veículo</th>
+              <th className="px-3 py-2 font-semibold">Motor</th>
+              <th className="px-3 py-2 font-semibold">Anos</th>
+              {cols.map((c) => (
+                <th key={c.key} className="px-3 py-2 font-semibold">
+                  {c.label}
+                </th>
               ))}
-            </dd>
-          </div>
+              <th className="px-3 py-2">
+                <span className="sr-only">Copiar</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="zebra">
+            {rows.map(({ v, filters }) => (
+              <tr key={v.vehicleId} className="border-t border-line align-top">
+                <td className="px-4 py-2">
+                  <span className="font-semibold">
+                    {v.manufacturer} {v.model}
+                  </span>
+                  {(v.version || v.fuel) && <span className="block text-sm text-muted">{[v.version, v.fuel].filter(Boolean).join(" · ")}</span>}
+                </td>
+                <td className="px-3 py-2">{v.engine ?? "–"}</td>
+                <td className="px-3 py-2">
+                  <span className="whitespace-nowrap">{formatYearRange(v.yearFrom, v.monthFrom, v.yearTo, v.monthTo)}</span>
+                  <span className="block text-sm text-muted">{SEGMENTS[v.segment]}</span>
+                </td>
+                {cols.map((c) => (
+                  <FilterCell key={c.key} filters={filters} col={c} />
+                ))}
+                <td className="px-3 py-2">{filters.length > 0 && <CopyCodes text={copyText(v)} />}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="zebra flex flex-col divide-y divide-line rounded-xl border border-line md:hidden">
+        {rows.map(({ v, filters }) => (
+          <li key={v.vehicleId} className="flex flex-col gap-0.5 px-4 py-3 text-[15px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-semibold">
+                {v.manufacturer} {v.model} {v.engine && <span className="font-normal">{v.engine}</span>}
+              </span>
+              <span className="whitespace-nowrap text-sm">{formatYearRange(v.yearFrom, v.monthFrom, v.yearTo, v.monthTo)}</span>
+            </div>
+            {(v.version || v.fuel) && <span className="text-sm text-muted">{[v.version, v.fuel].filter(Boolean).join(" · ")}</span>}
+            <FilterLines filters={filters} />
+            {filters.length > 0 && (
+              <span className="mt-1">
+                <CopyCodes text={copyText(v)} />
+              </span>
+            )}
+          </li>
         ))}
-      </dl>
-    </li>
+      </ul>
+    </>
   );
 }

@@ -215,6 +215,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
           ))}
         {applications.length > 0 && (
           <ApplicationsList
+            position={product.position}
             groups={[...byManufacturer].map(([manufacturer, list]) => ({
               manufacturer,
               rows: list.map((a) => ({
@@ -223,7 +224,10 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
                 version: [a.version, a.fuel].filter(Boolean).join(" · "),
                 years: formatYearRange(a.yearFrom, a.monthFrom, a.yearTo, a.monthTo),
                 segment: SEGMENTS[a.segment],
-                others: (a.others ?? []).map((o) => ({ code: o.code, slug: o.slug, type: POSITIONS[o.position], image: o.image })),
+                filters: [
+                  { code: product.code, slug: product.slug, position: a.position, image: null, current: true },
+                  ...(a.others ?? []).map((o) => ({ code: o.code, slug: o.slug, position: o.position, image: o.image })),
+                ],
               })),
             }))}
           />
