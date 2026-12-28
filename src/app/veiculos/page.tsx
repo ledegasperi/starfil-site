@@ -24,7 +24,7 @@ export default async function VeiculosPage({ searchParams }: PageProps<"/veiculo
   const year = Number(ano);
 
   const filter = {
-    segment: isSegment(segmento) ? segmento : "auto" as const,
+    segment: isSegment(segmento) ? segmento : undefined,
     manufacturer: montadora,
     model: modelo,
     year: Number.isInteger(year) && year > 1900 ? year : undefined,

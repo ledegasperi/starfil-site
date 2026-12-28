@@ -12,7 +12,9 @@ import {
   vehicles,
 } from "@/db/schema";
 import { normalizeCode } from "@/lib/codes";
-import { POSITION_ORDER, type Position, type Segment } from "@/lib/labels";
+import { POSITION_ORDER, SEGMENTS, type Position, type Segment } from "@/lib/labels";
+
+const SEGMENT_ORDER = Object.keys(SEGMENTS) as Segment[];
 
 export type CodeMatch = {
   productId: number;
@@ -304,26 +306,33 @@ function vehicleWhere(f: VehicleFilter) {
 
 /** Opções de cada lista da cascata, só com o que tem filtro cadastrado. */
 export async function vehicleOptions(f: VehicleFilter) {
-  const mfrs = await db
-    .selectDistinct({ value: manufacturers.slug, label: manufacturers.name })
-    .from(vehicles)
-    .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
-    .where(vehicleWhere({ segment: f.segment }))
-    .orderBy(asc(manufacturers.name));
+  const hasApps = sql`exists (select 1 from ${applications} a where a.vehicle_id = ${vehicles.id})`;
+  const segs = await db.selectDistinct({ segment: vehicles.segment }).from(vehicles).where(hasApps);
+  const segments = SEGMENT_ORDER.filter((s) => segs.some((r) => r.segment === s));
+
+  // Sem linha escolhida a montadora ainda não aparece
+  const mfrs = f.segment
+    ? await db
+        .selectDistinct({ value: manufacturers.slug, label: manufacturers.name })
+        .from(vehicles)
+        .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
+        .where(and(vehicleWhere({ segment: f.segment }), hasApps))
+        .orderBy(asc(manufacturers.name))
+    : [];
 
   const models = f.manufacturer
     ? await db
         .selectDistinct({ value: vehicles.modelSlug, label: vehicles.model })
         .from(vehicles)
         .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
-        .where(vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer }))
+        .where(and(vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer }), hasApps))
         .orderBy(asc(vehicles.model))
     : [];
 
   let years: number[] = [];
   let engines: string[] = [];
   if (f.manufacturer && f.model) {
-    const scope = vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer, model: f.model });
+    const scope = and(vehicleWhere({ segment: f.segment, manufacturer: f.manufacturer, model: f.model }), hasApps);
     const ranges = await db
       .select({ from: vehicles.yearFrom, to: vehicles.yearTo })
       .from(vehicles)
@@ -343,11 +352,11 @@ export async function vehicleOptions(f: VehicleFilter) {
       .selectDistinct({ engine: vehicles.engine })
       .from(vehicles)
       .innerJoin(manufacturers, eq(manufacturers.id, vehicles.manufacturerId))
-      .where(vehicleWhere({ ...f, engine: undefined }))
+      .where(and(vehicleWhere({ ...f, engine: undefined }), hasApps))
       .orderBy(asc(vehicles.engine));
     engines = eng.map((e) => e.engine).filter((e): e is string => !!e);
   }
-  return { manufacturers: mfrs, models: dedupeModels(models), years, engines };
+  return { segments, manufacturers: mfrs, models: dedupeModels(models), years, engines };
 }
 
 function dedupeModels(rows: { value: string; label: string }[]) {
