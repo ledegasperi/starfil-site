@@ -289,6 +289,8 @@ async function loadApps(q: Tx | typeof db) {
   return byVehicle;
 }
 
+const hasFilters = (v: LegacyResult["vehicles"][number]) => v.filters.length > 0;
+
 /** Grava a planilha casando cada linha com o veículo que já existe (modos update e add). */
 async function applyByVehicle(
   tx: Tx,
@@ -305,7 +307,8 @@ async function applyByVehicle(
     const value = vehicleValue(v, ctx.mfrId(v.manufacturer), ctx.importId);
     const key = vehicleKey(value);
     const ids = index.match({ ...value, exactKey: key });
-    if (!ids.length && !newByKey.has(key)) newByKey.set(key, value);
+    // Linha sem nenhum filtro não vira veículo no site
+    if (!ids.length && hasFilters(v) && !newByKey.has(key)) newByKey.set(key, value);
     return { v, ids, key };
   });
   const newId = new Map<string, number>();
@@ -318,6 +321,7 @@ async function applyByVehicle(
   const wanted = new Map<number, Map<number, Position>>();
   const onibus = new Set<number>();
   for (const t of targetsOf) {
+    if (!t.v.filters.length) continue;
     const ids = t.ids.length ? t.ids : [newId.get(t.key)!];
     for (const id of ids) {
       const m = wanted.get(id) ?? new Map<number, Position>();
