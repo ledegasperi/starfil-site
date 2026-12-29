@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackHome } from "@/components/back-home";
+import { PageHeader } from "@/components/page-header";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "drizzle-orm";
@@ -37,32 +37,37 @@ export default async function EquivalenciasMarcaPage({ params }: PageProps<"/equ
   if (!rows.length) notFound();
   const brand = rows[0].brand;
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
-      <BackHome />
-      <h1 className="font-display text-3xl font-bold">Equivalências {brand} x Starfil</h1>
-      <p className="text-muted">{rows.length} códigos {brand} com filtro Starfil correspondente.</p>
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-[15px]">
-          <thead className="bg-paper text-sm text-muted">
-            <tr>
-              <th className="px-4 py-3 font-semibold">{brand}</th>
-              <th className="px-4 py-3 font-semibold">Starfil</th>
-              <th className="px-4 py-3 font-semibold">Tipo</th>
-            </tr>
-          </thead>
-          <tbody className="zebra">
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-line">
-                <td className="px-4 py-2 font-semibold">{r.code}</td>
-                <td className="px-4 py-2">
-                  <Link href={`/produto/${r.slug}`} className="font-semibold text-brand-dark underline">{r.pcode}</Link>
-                </td>
-                <td className="px-4 py-2 text-muted">{r.position ? POSITIONS[r.position] : ""}</td>
+    <>
+      <PageHeader title={`Equivalências ${brand} x Starfil`} trail={[{ label: `Equivalências ${brand}` }]} />
+      <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10 sm:px-6">
+        <p className="text-muted">
+          {rows.length} códigos {brand} com filtro Starfil correspondente.
+        </p>
+        <div className="overflow-x-auto rounded-xl border border-line">
+          <table className="w-full text-left text-[15px]">
+            <thead className="bg-paper text-sm text-muted">
+              <tr>
+                <th className="px-4 py-3 font-semibold">{brand}</th>
+                <th className="px-4 py-3 font-semibold">Starfil</th>
+                <th className="px-4 py-3 font-semibold">Tipo</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="zebra">
+              {rows.map((r, i) => (
+                <tr key={i} className="border-t border-line">
+                  <td className="px-4 py-2 font-semibold">{r.code}</td>
+                  <td className="px-4 py-2">
+                    <Link href={`/produto/${r.slug}`} className="font-semibold text-brand-dark underline">
+                      {r.pcode}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-2 text-muted">{r.position ? POSITIONS[r.position] : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

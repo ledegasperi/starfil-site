@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { BackHome } from "@/components/back-home";
-import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { notFound } from "next/navigation";
 import { listProductsByPosition } from "@/lib/catalog";
 import { TypeCatalog, type TypeCatalogRow } from "@/components/type-catalog";
@@ -37,15 +36,18 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
     ],
   }));
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
-      <BackHome />
-      <nav aria-label="Trilha" className="text-sm text-muted">
-        <Link href="/">Início</Link> › <Link href="/catalogo">Catálogo</Link> › <span className="text-ink">{POSITIONS[pos]}</span>
-      </nav>
-      <h1 className="font-display text-3xl font-bold">
-        <span className="text-brand">{POSITIONS[pos]}</span> <span className="text-lg font-normal text-muted">({list.length})</span>
-      </h1>
-      <TypeCatalog rows={rows} />
-    </div>
+    <>
+      <PageHeader
+        title={
+          <>
+            {POSITIONS[pos]} <span className="text-base font-normal text-[#B9C0DA]">({list.length})</span>
+          </>
+        }
+        trail={[{ label: "Catálogo", href: "/catalogo" }, { label: POSITIONS[pos] }]}
+      />
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
+        <TypeCatalog rows={rows} />
+      </div>
+    </>
   );
 }

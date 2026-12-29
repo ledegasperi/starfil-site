@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackHome } from "@/components/back-home";
+import { PageHeader } from "@/components/page-header";
 import { FilterCell, FilterLines, usedColumns, type RowFilter } from "@/components/filter-columns";
 import { VehicleSearch } from "@/components/vehicle-search";
 import { findVehicles, vehicleOptions } from "@/lib/catalog";
@@ -32,46 +32,44 @@ export default async function VeiculosPage({ searchParams }: PageProps<"/veiculo
   };
   const hasFilter = !!(montadora || modelo);
   // O ano não esconde versões: as que cobrem o ano vêm primeiro, as outras ficam recolhidas.
-  const [all, options] = await Promise.all([
-    hasFilter ? findVehicles({ ...filter, year: undefined }) : [],
-    vehicleOptions(filter),
-  ]);
+  const [all, options] = await Promise.all([hasFilter ? findVehicles({ ...filter, year: undefined }) : [], vehicleOptions(filter)]);
   const covers = (v: (typeof all)[number]) =>
     !filter.year || ((v.yearFrom == null || v.yearFrom <= filter.year) && (v.yearTo == null || v.yearTo >= filter.year));
   const results = all.filter(covers);
   const others = filter.year ? all.filter((v) => !covers(v)) : [];
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
-      <BackHome />
-      <div className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Buscar por veículo</h1>
-        <VehicleSearch initial={{ segmento, montadora, modelo, ano, motor }} initialOptions={options} />
-      </div>
+    <>
+      <PageHeader title="Buscar por veículo" trail={[{ label: "Buscar por veículo" }]} />
+      <div className="mx-auto flex max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
+        <div className="flex flex-col gap-4">
+          <VehicleSearch initial={{ segmento, montadora, modelo, ano, motor }} initialOptions={options} />
+        </div>
 
-      {hasFilter && (
-        <section aria-live="polite" className="flex flex-col gap-4">
-          <p className="text-muted">
-            {results.length === 0
-              ? filter.year && others.length
-                ? `Nenhuma versão cadastrada cobre ${filter.year}. Veja as outras versões abaixo.`
-                : "Nenhum veículo encontrado com esses filtros."
-              : `${results.length}${all.length === 200 ? "+" : ""} veículo(s) encontrado(s)${filter.year ? ` para ${filter.year}` : ""}`}
-          </p>
-          {results.length > 0 && <VehicleTable list={results} />}
-          {others.length > 0 && (
-            <details className="rounded-xl border border-dashed border-line p-4">
-              <summary className="cursor-pointer font-semibold">
-                {others.length} outra(s) versão(ões) que não cobrem {filter.year}
-              </summary>
-              <div className="mt-4 opacity-80">
-                <VehicleTable list={others} />
-              </div>
-            </details>
-          )}
-        </section>
-      )}
-    </div>
+        {hasFilter && (
+          <section aria-live="polite" className="flex flex-col gap-4">
+            <p className="text-muted">
+              {results.length === 0
+                ? filter.year && others.length
+                  ? `Nenhuma versão cadastrada cobre ${filter.year}. Veja as outras versões abaixo.`
+                  : "Nenhum veículo encontrado com esses filtros."
+                : `${results.length}${all.length === 200 ? "+" : ""} veículo(s) encontrado(s)${filter.year ? ` para ${filter.year}` : ""}`}
+            </p>
+            {results.length > 0 && <VehicleTable list={results} />}
+            {others.length > 0 && (
+              <details className="rounded-xl border border-dashed border-line p-4">
+                <summary className="cursor-pointer font-semibold">
+                  {others.length} outra(s) versão(ões) que não cobrem {filter.year}
+                </summary>
+                <div className="mt-4 opacity-80">
+                  <VehicleTable list={others} />
+                </div>
+              </details>
+            )}
+          </section>
+        )}
+      </div>
+    </>
   );
 }
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BackHome } from "@/components/back-home";
+import { PageHeader } from "@/components/page-header";
 
 export const metadata: Metadata = {
   title: "Empresa",
@@ -40,25 +40,26 @@ const SECTIONS: { title: string; paragraphs: string[] }[] = [
 
 export default function EmpresaPage() {
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
-      <BackHome />
-      <header className="flex flex-col gap-4">
-        <h1 className="font-display text-3xl font-bold">Empresa</h1>
-        <p className="text-lg leading-relaxed">
-          A STARFIL é uma indústria de filtros para o setor automotivo e industrial, instalada desde 1999 em Mendes, no estado do Rio de Janeiro, a 100 km da
-          capital.
-        </p>
-      </header>
-      {SECTIONS.map((s) => (
-        <section key={s.title} className="flex flex-col gap-3 border-t border-line pt-6">
-          <h2 className="font-display text-xl font-bold text-brand">{s.title}</h2>
-          {s.paragraphs.map((p) => (
-            <p key={p.slice(0, 20)} className="leading-relaxed">
-              {p}
-            </p>
-          ))}
-        </section>
-      ))}
-    </div>
+    <>
+      <PageHeader title="Empresa" trail={[{ label: "Empresa" }]} />
+      <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-10 sm:px-6">
+        <header className="flex flex-col gap-4">
+          <p className="text-lg leading-relaxed">
+            A STARFIL é uma indústria de filtros para o setor automotivo e industrial, instalada desde 1999 em Mendes, no estado do Rio de Janeiro, a 100 km da
+            capital.
+          </p>
+        </header>
+        {SECTIONS.map((s) => (
+          <section key={s.title} className="flex flex-col gap-3 border-t border-line pt-6">
+            <h2 className="font-display text-xl font-bold text-brand">{s.title}</h2>
+            {s.paragraphs.map((p) => (
+              <p key={p.slice(0, 20)} className="leading-relaxed">
+                {p}
+              </p>
+            ))}
+          </section>
+        ))}
+      </div>
+    </>
   );
 }

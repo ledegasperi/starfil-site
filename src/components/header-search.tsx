@@ -6,7 +6,7 @@ import { SearchBox } from "@/components/search-box";
 export function HeaderSearch() {
   if (usePathname() === "/") return null;
   return (
-    <div className="ml-auto w-full sm:w-80">
+    <div className="w-full md:ml-auto md:w-64 lg:w-72">
       <SearchBox compact />
     </div>
   );
