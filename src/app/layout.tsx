@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  { href: "/empresa", label: "Empresa" },
   { href: "/catalogo", label: "Catálogo" },
   { href: "/veiculos", label: "Buscar por veículo" },
   { href: "/medidas", label: "Busca por medidas" },
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span>Filtros automotivos para linha leve, pesada e agrícola.</span>
             </div>
             <div className="flex flex-wrap gap-6">
+              <Link href="/empresa" className="text-white">Empresa</Link>
               <Link href="/catalogo" className="text-white">Catálogo</Link>
               <Link href="/veiculos" className="text-white">Buscar por veículo</Link>
               <Link href="/medidas" className="text-white">Busca por medidas</Link>
