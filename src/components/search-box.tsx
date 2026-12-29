@@ -16,6 +16,15 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLFormElement>(null);
+  // No celular a frase inteira não cabe no campo: usa a versão curta
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     const q = value.trim();
@@ -81,11 +90,17 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
       }}
       onFocus={() => setOpen(true)}
       onKeyDown={onKeyDown}
-      placeholder={compact ? "Código, montadora ou veículo" : "Ex.: FPL2204, HU816/2X, Scania 124"}
+      placeholder={
+        compact
+          ? "Código, montadora ou veículo"
+          : narrow
+            ? "Código, marca ou modelo do veículo"
+            : "Encontre seu filtro pesquisando por código, marca ou modelo do veículo."
+      }
       className={
         compact
           ? "h-11 w-full min-w-0 rounded-lg border border-line px-3 text-[15px] outline-none focus:border-brand"
-          : "h-15 w-full min-w-0 rounded-xl border-2 border-accent bg-white px-5 text-lg text-ink outline-none"
+          : "h-15 w-full min-w-0 rounded-xl border-2 border-accent bg-white px-5 text-base text-ink outline-none placeholder:text-[15px] sm:text-lg"
       }
     />
   );
@@ -122,7 +137,9 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
   if (compact) {
     return (
       <form ref={boxRef} action="/busca" role="search" className="relative flex gap-2">
-        <label htmlFor={inputId} className="sr-only">Buscar</label>
+        <label htmlFor={inputId} className="sr-only">
+          Buscar
+        </label>
         <div className="relative min-w-0 flex-1">{input}</div>
         <button type="submit" className="h-11 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-brand">
           Buscar
@@ -133,7 +150,9 @@ export function SearchBox({ compact = false, defaultValue = "" }: { compact?: bo
   }
   return (
     <form ref={boxRef} action="/busca" role="search" className="relative flex max-w-4xl flex-wrap gap-3">
-      <label htmlFor={inputId} className="sr-only">Buscar</label>
+      <label htmlFor={inputId} className="sr-only">
+        Buscar
+      </label>
       <div className="relative min-w-0 flex-[1_1_380px]">{input}</div>
       <button type="submit" className="h-15 rounded-xl bg-brand px-8 text-[17px] font-semibold text-white hover:bg-brand-dark">
         Buscar
