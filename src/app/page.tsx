@@ -7,7 +7,11 @@ import { catalogStats, positionsWithProducts } from "@/lib/catalog";
 export const dynamic = "force-dynamic";
 
 // Banners do topo (public/banners): computador 3:1 (2172 × 724), celular 3:2 (1080 × 720 ou maior).
-const BANNERS: Banner[] = [{ desktop: "/banners/banner-1.webp", mobile: "/banners/banner-1-celular.webp", alt: "Filtros Starfil para caminhões, tratores e máquinas" }];
+// A versão "lateral" (1360 × 1000) fica guardada para a opção B (busca ao lado do banner).
+const BANNERS: Banner[] = [
+  { desktop: "/banners/banner-1.webp", mobile: "/banners/banner-1-celular.webp", alt: "Filtros Starfil para caminhões, tratores e máquinas" },
+  { desktop: "/banners/banner-2.webp", mobile: "/banners/banner-2-celular.webp", alt: "Filtros Starfil para vans, empilhadeiras e geradores" },
+];
 
 export default async function Home() {
   // Só os tipos que têm filtro cadastrado
