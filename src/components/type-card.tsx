@@ -3,7 +3,7 @@ import Link from "next/link";
 import { POSITION_SLUGS, POSITIONS, type Position } from "@/lib/labels";
 
 /** Ilustração de cada tipo (public/icones). Tipos sem desenho próprio reaproveitam o mais parecido. */
-export const ICONS: Record<Position, string | null> = {
+const ICONS: Record<Position, string | null> = {
   ar_primario: "ar_primario",
   ar_seguranca: "ar_seguranca",
   ar_cabine: "ar_cabine",

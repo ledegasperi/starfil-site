@@ -33,17 +33,7 @@ const EMPTY: Options = {
  * mostra opções que têm filtro cadastrado. O resultado vai para a URL, para
  * poder compartilhar o link.
  */
-export function VehicleSearch({
-  initial = {},
-  initialOptions,
-  dark = false,
-  buttonClassName = "bg-accent text-ink",
-}: {
-  initial?: VehicleSearchValue;
-  initialOptions?: Options;
-  dark?: boolean;
-  buttonClassName?: string;
-}) {
+export function VehicleSearch({ initial = {}, initialOptions, dark = false }: { initial?: VehicleSearchValue; initialOptions?: Options; dark?: boolean }) {
   const router = useRouter();
   const [v, setV] = useState<VehicleSearchValue>(initial);
   const [opts, setOpts] = useState<Options>(initialOptions ?? EMPTY);
@@ -174,7 +164,7 @@ export function VehicleSearch({
       <button
         type="submit"
         disabled={pending}
-        className={`h-12 rounded-lg px-4 text-[15px] font-bold hover:brightness-95 disabled:opacity-70 ${buttonClassName}`}
+        className="h-12 rounded-lg bg-accent px-4 text-[15px] font-bold text-ink hover:brightness-95 disabled:opacity-70"
       >
         {pending ? "Buscando…" : "Ver filtros"}
       </button>

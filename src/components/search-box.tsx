@@ -8,7 +8,7 @@ type Suggestion = { group: string; label: string; detail?: string; href: string 
  * Caixa de busca com sugestões enquanto digita (códigos, montadoras, veículos,
  * marcas). Continua sendo um formulário GET para /busca: funciona sem JavaScript.
  */
-export function SearchBox({ compact = false, light = false, defaultValue = "" }: { compact?: boolean; light?: boolean; defaultValue?: string }) {
+export function SearchBox({ compact = false, defaultValue = "" }: { compact?: boolean; defaultValue?: string }) {
   const router = useRouter();
   const listId = useId();
   const [value, setValue] = useState(defaultValue);
@@ -85,7 +85,7 @@ export function SearchBox({ compact = false, light = false, defaultValue = "" }:
       className={
         compact
           ? "h-11 w-full min-w-0 rounded-lg border border-line px-3 text-[15px] outline-none focus:border-brand"
-          : `h-15 w-full min-w-0 rounded-xl border-2 bg-white px-5 text-lg text-ink outline-none ${light ? "border-line focus:border-brand" : "border-accent"}`
+          : "h-15 w-full min-w-0 rounded-xl border-2 border-accent bg-white px-5 text-lg text-ink outline-none"
       }
     />
   );
@@ -132,7 +132,7 @@ export function SearchBox({ compact = false, light = false, defaultValue = "" }:
     );
   }
   return (
-    <form ref={boxRef} action="/busca" role="search" className={`relative flex flex-wrap gap-3 ${light ? "" : "max-w-4xl"}`}>
+    <form ref={boxRef} action="/busca" role="search" className="relative flex max-w-4xl flex-wrap gap-3">
       <label htmlFor={inputId} className="sr-only">Buscar</label>
       <div className="relative min-w-0 flex-[1_1_380px]">{input}</div>
       <button type="submit" className="h-15 rounded-xl bg-brand px-8 text-[17px] font-semibold text-white hover:bg-brand-dark">
