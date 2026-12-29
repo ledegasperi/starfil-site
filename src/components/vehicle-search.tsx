@@ -33,7 +33,18 @@ const EMPTY: Options = {
  * mostra opções que têm filtro cadastrado. O resultado vai para a URL, para
  * poder compartilhar o link.
  */
-export function VehicleSearch({ initial = {}, initialOptions, dark = false }: { initial?: VehicleSearchValue; initialOptions?: Options; dark?: boolean }) {
+export function VehicleSearch({
+  initial = {},
+  initialOptions,
+  dark = false,
+  gridClassName = "sm:grid-cols-2 lg:grid-cols-6",
+}: {
+  initial?: VehicleSearchValue;
+  initialOptions?: Options;
+  dark?: boolean;
+  /** Colunas do formulário acima do celular (a home compacta usa menos colunas) */
+  gridClassName?: string;
+}) {
   const router = useRouter();
   const [v, setV] = useState<VehicleSearchValue>(initial);
   const [opts, setOpts] = useState<Options>(initialOptions ?? EMPTY);
@@ -90,7 +101,7 @@ export function VehicleSearch({ initial = {}, initialOptions, dark = false }: { 
   const segs = opts.segments.length ? opts.segments : (Object.keys(SEGMENTS) as Segment[]);
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <form onSubmit={submit} className={`grid grid-cols-1 items-end gap-3 ${gridClassName}`}>
       <label className={labelCls}>
         Linha
         <select

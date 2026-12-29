@@ -1,3 +1,4 @@
+import { HomeBanner, type Banner } from "@/components/home-banner";
 import { TypeCard } from "@/components/type-card";
 import { SearchBox } from "@/components/search-box";
 import { VehicleSearch } from "@/components/vehicle-search";
@@ -5,20 +6,22 @@ import { catalogStats, positionsWithProducts } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
+// Banners do topo (public/banners): computador 3:1 (2172 × 724), celular 3:2 (1080 × 720 ou maior).
+const BANNERS: Banner[] = [{ desktop: "/banners/banner-1.webp", mobile: "/banners/banner-1-celular.webp", alt: "Filtros Starfil para caminhões, tratores e máquinas" }];
+
 export default async function Home() {
   // Só os tipos que têm filtro cadastrado
   const [stats, types] = await Promise.all([catalogStats(), positionsWithProducts()]);
   return (
     <>
+      <HomeBanner banners={BANNERS} />
       <section className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-10 pt-10 sm:px-6">
-          <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-[1.05] sm:text-6xl">
-            Encontre o filtro certo em segundos.
-          </h1>
-          <SearchBox />
-          <div className="flex flex-col gap-4 rounded-xl bg-ink-2 p-6">
-            <h2 className="font-display text-lg font-bold">Buscar por veículo</h2>
-            <VehicleSearch dark />
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
+          <h1 className="font-display text-2xl font-extrabold sm:text-3xl">Encontre o filtro certo em segundos.</h1>
+          <SearchBox small />
+          <div className="flex flex-col gap-3 rounded-xl bg-ink-2 p-4">
+            <h2 className="font-display text-base font-bold">Buscar por veículo</h2>
+            <VehicleSearch dark gridClassName="grid-cols-2 lg:grid-cols-6" />
           </div>
         </div>
       </section>
