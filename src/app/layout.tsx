@@ -3,7 +3,7 @@ import { Archivo, Inter } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../public/logo-starfil.png";
-import { SearchBox } from "@/components/search-box";
+import { HeaderSearch } from "@/components/header-search";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -41,9 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 </Link>
               ))}
             </nav>
-            <div className="ml-auto w-full sm:w-80">
-              <SearchBox compact />
-            </div>
+            <HeaderSearch />
           </div>
         </header>
         <main className="flex-1">{children}</main>
