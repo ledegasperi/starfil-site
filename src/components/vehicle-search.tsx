@@ -95,7 +95,7 @@ export function VehicleSearch({
   };
 
   const labelCls = `flex flex-col gap-1.5 text-[13px] ${dark ? "text-[#D9D6CF]" : "text-muted"}`;
-  const selectCls = "h-12 rounded-lg border border-line bg-white px-3 text-[15px] text-ink disabled:opacity-60";
+  const selectCls = "h-12 rounded-lg border-2 border-line bg-white px-3 text-[15px] text-ink outline-none focus:border-accent disabled:opacity-60";
   const alertCls = "border-2 border-brand ring-2 ring-brand/30";
   // Campos ficam desabilitados até poderem ser usados; as listas só têm opções com filtro
   const segs = opts.segments.length ? opts.segments : (Object.keys(SEGMENTS) as Segment[]);
