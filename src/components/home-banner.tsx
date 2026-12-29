@@ -19,7 +19,7 @@ export function HomeBanner({ banners }: { banners: Banner[] }) {
   if (!banners.length) return null;
   const hasMobile = banners.every((b) => b.mobile);
   return (
-    <section aria-label="Destaques" className="relative bg-ink">
+    <section aria-label="Destaques" className="relative bg-[#20294d]">
       <div className={`relative mx-auto w-full max-w-[1920px] ${hasMobile ? "aspect-[3/2] sm:aspect-[3/1]" : "aspect-[3/1]"}`}>
         {banners.map((b, n) => {
           const img = (

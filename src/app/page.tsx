@@ -27,9 +27,9 @@ export default async function Home() {
         </div>
       </section>
       <HomeBanner banners={BANNERS} />
-      <section className="bg-ink text-white">
+      <section className="bg-[#20294d] text-white">
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
-          <div className="flex flex-col gap-3 rounded-xl bg-ink-2 p-4">
+          <div className="flex flex-col gap-3 rounded-xl bg-[#2b3563] p-4">
             <h2 className="font-display text-base font-bold">Buscar por veículo</h2>
             <VehicleSearch dark gridClassName="grid-cols-2 lg:grid-cols-6" />
           </div>
