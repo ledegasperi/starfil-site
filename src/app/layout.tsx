@@ -3,6 +3,7 @@ import { Archivo, Inter } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../public/logo-starfil.png";
+import logoBranco from "../../public/logo-starfil-branco.png";
 import { Suspense } from "react";
 import { HeaderSearch } from "@/components/header-search";
 import { SiteNav } from "@/components/site-nav";
@@ -37,9 +38,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="bg-[#20294d] text-[#C9CEE2]">
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
             <div className="flex flex-col gap-4">
-              {/* Precisa da versão do logo para fundo escuro; por enquanto o logo vai sobre um cartão branco */}
-              <Link href="/" className="self-start rounded-lg bg-white px-3 py-2" aria-label="Starfil, página inicial">
-                <Image src={logo} alt="Starfil Filtros Automotivos" className="h-12 w-auto" />
+              <Link href="/" className="self-start" aria-label="Starfil, página inicial">
+                <Image src={logoBranco} alt="Starfil Filtros Automotivos" className="h-16 w-auto" />
               </Link>
               <p className="max-w-xs leading-relaxed">Indústria de filtros para o setor automotivo e industrial, em Mendes (RJ) desde 1999.</p>
             </div>
