@@ -20,7 +20,7 @@ export default async function Home() {
     <>
       <section className="bg-[#20294d] text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 pb-[27px] pt-5 sm:px-6">
-          <h1 className="text-center font-display text-xl font-extrabold sm:text-2xl">Encontre o filtro certo em segundos</h1>
+          <h1 className="text-center font-display text-xl font-extrabold sm:text-2xl">O filtro certo para cada aplicação</h1>
           <div className="w-full">
             <SearchBox small />
           </div>
