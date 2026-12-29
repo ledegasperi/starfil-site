@@ -18,11 +18,17 @@ export default async function Home() {
   const [stats, types] = await Promise.all([catalogStats(), positionsWithProducts()]);
   return (
     <>
+      <section className="bg-[#20294d] text-white">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-5 sm:px-6">
+          <h1 className="text-center font-display text-xl font-extrabold sm:text-2xl">Encontre o filtro certo em segundos</h1>
+          <div className="w-full">
+            <SearchBox small />
+          </div>
+        </div>
+      </section>
       <HomeBanner banners={BANNERS} />
       <section className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6">
-          <h1 className="font-display text-2xl font-extrabold sm:text-3xl">Encontre o filtro certo em segundos.</h1>
-          <SearchBox small />
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6">
           <div className="flex flex-col gap-3 rounded-xl bg-ink-2 p-4">
             <h2 className="font-display text-base font-bold">Buscar por veículo</h2>
             <VehicleSearch dark gridClassName="grid-cols-2 lg:grid-cols-6" />
