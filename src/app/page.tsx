@@ -37,7 +37,7 @@ export default async function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-6 pt-14 sm:px-6">
-        <h2 className="mb-5 font-display text-2xl font-bold sm:text-3xl">Navegue por tipo de filtro</h2>
+        <h2 className="mb-5 font-display text-xl font-extrabold sm:text-2xl">Navegue por tipo de filtro</h2>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
           {types.map(({ position: p, count }) => (
             <TypeCard key={p} position={p} count={count} />
