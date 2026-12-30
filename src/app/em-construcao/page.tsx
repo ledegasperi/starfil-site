@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import logo from "../../../public/logo-starfil.png";
+import logo from "../../../public/logo-starfil-cor.png";
 
 export const metadata: Metadata = { title: "Em construção", robots: { index: false } };
 

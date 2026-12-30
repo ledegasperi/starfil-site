@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Inter } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
-import logo from "../../public/logo-starfil.png";
+import logo from "../../public/logo-starfil-cor.png";
 import logoBranco from "../../public/logo-starfil-branco.png";
 import { Suspense } from "react";
 import { HeaderSearch } from "@/components/header-search";
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5 sm:px-6">
             <Link href="/" className="flex shrink-0 items-center no-underline" aria-label="Starfil, página inicial" title="Página inicial">
-              {/* Logo enviado pelo Leandro (16/12/2026); falta a versão para fundo escuro e o símbolo */}
+              {/* Logo colorido do Leandro (30/12/2026), com o fundo quadriculado removido */}
               <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-12 w-auto sm:h-14" />
             </Link>
             <Suspense fallback={<div className="flex-1" />}>
