@@ -43,7 +43,7 @@ export default async function TipoPage({ params }: PageProps<"/catalogo/[tipo]">
             {POSITIONS[pos]} <span className="text-base font-normal text-[#B9C0DA]">({list.length})</span>
           </>
         }
-        trail={[{ label: "Catálogo", href: "/catalogo" }, { label: POSITIONS[pos] }]}
+        trail={[{ label: "Produtos", href: "/catalogo" }, { label: POSITIONS[pos] }]}
       />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
         <TypeCatalog rows={rows} />

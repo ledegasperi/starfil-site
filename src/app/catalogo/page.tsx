@@ -12,7 +12,7 @@ export default async function CatalogoPage() {
   const types = await positionsWithProducts();
   return (
     <>
-      <PageHeader title="Catálogo" trail={[{ label: "Catálogo" }]} />
+      <PageHeader title="Produtos" trail={[{ label: "Produtos" }]} />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
         <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
           {types.map(({ position: p, count }) => (

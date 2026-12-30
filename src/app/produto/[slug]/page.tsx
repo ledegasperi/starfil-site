@@ -63,7 +63,7 @@ export default async function ProdutoPage({ params }: PageProps<"/produto/[slug]
         trail={[
           product.position
             ? { label: POSITIONS[product.position], href: `/catalogo/${POSITION_SLUGS[product.position]}` }
-            : { label: "Catálogo", href: "/catalogo" },
+            : { label: "Produtos", href: "/catalogo" },
           { label: product.code },
         ]}
       />

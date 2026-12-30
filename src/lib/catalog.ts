@@ -468,3 +468,17 @@ export async function positionsWithProducts() {
   const count = new Map(rows.map((r) => [r.position as Position, r.n]));
   return POSITION_ORDER.filter((p) => (count.get(p) ?? 0) > 0).map((p) => ({ position: p, count: count.get(p)! }));
 }
+
+/** Filtros marcados como lançamento (status "lancamento"), mais recentes primeiro. */
+export async function listLaunches() {
+  return db
+    .select({
+      code: products.code,
+      slug: products.slug,
+      position: products.position,
+      image: sql<string | null>`(select i.hash from ${productImages} i where i.product_id = "products"."id" and i.kind = 'foto' order by i.sort limit 1)`,
+    })
+    .from(products)
+    .where(eq(products.status, "lancamento"))
+    .orderBy(sql`${products.updatedAt} desc`, asc(products.codeNorm));
+}
