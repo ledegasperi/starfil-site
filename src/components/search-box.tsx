@@ -90,9 +90,10 @@ export function SearchBox({ compact = false, small = false, short = false, defau
       }}
       onFocus={() => setOpen(true)}
       onKeyDown={onKeyDown}
+      aria-label={compact ? "Buscar filtro por código, montadora ou veículo" : undefined}
       placeholder={
         compact
-          ? "Código, montadora ou veículo"
+          ? "Código ou veículo"
           : narrow || short
             ? "Código, marca ou modelo do veículo"
             : "Encontre seu filtro pesquisando por código, marca ou modelo do veículo."
