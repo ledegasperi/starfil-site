@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { listLaunches } from "@/lib/catalog";
+import { LAUNCH_SHEETS } from "@/lib/launch-sheets";
 import { POSITIONS } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Lançamentos", description: "Os filtros mais novos da Starfil." };
@@ -14,7 +15,43 @@ export default async function LancamentosPage() {
     <>
       <PageHeader title="Lançamentos" trail={[{ label: "Lançamentos" }]} />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
-        {list.length === 0 ? (
+        {LAUNCH_SHEETS.length > 0 && (
+          <ul className="grid gap-8 sm:grid-cols-2">
+            {LAUNCH_SHEETS.map((f) => (
+              <li key={f.code} className="flex flex-col gap-3">
+                <a
+                  href={`/fichas/${f.code}.webp`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block overflow-hidden rounded-xl border border-line shadow-sm transition-shadow hover:shadow-lg"
+                  title="Abrir a ficha ampliada"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/fichas/${f.code}-800.webp`}
+                    width={800}
+                    height={876}
+                    alt={`Ficha de lançamento ${f.code}, ${f.type}`}
+                    className="h-auto w-full"
+                    loading="lazy"
+                  />
+                </a>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <span className="font-display text-lg font-bold">{f.code}</span> <span className="text-muted">· {f.type}</span>
+                  </span>
+                  <span className="flex gap-4 text-[15px] font-semibold">
+                    <a href={`/fichas/${f.code}.webp`} target="_blank" rel="noreferrer">
+                      Ampliar ficha
+                    </a>
+                    <Link href={`/produto/${f.slug}`}>Ver produto</Link>
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {LAUNCH_SHEETS.length > 0 && list.length === 0 ? null : list.length === 0 ? (
           <p className="rounded-xl border border-line bg-paper px-5 py-8 text-center text-muted">Em breve os lançamentos da Starfil aparecem aqui.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
