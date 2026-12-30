@@ -34,11 +34,26 @@ export function cellFilters(filters: RowFilter[], key: string) {
   return filters.filter((f) => columnOf(f.position).key === key && !seen.has(f.slug) && seen.add(f.slug));
 }
 
+/** Código com quebra permitida depois da barra (FPA195/KIT → FPA195/ KIT), para caber em colunas estreitas. */
+function Code({ code }: { code: string }) {
+  const parts = code.split("/");
+  return parts.map((p, i) => (
+    <span key={i}>
+      {p}
+      {i < parts.length - 1 && (
+        <>
+          /<wbr />
+        </>
+      )}
+    </span>
+  ));
+}
+
 export function FilterCode({ f, caption }: { f: RowFilter; caption?: string }) {
   if (f.current)
     return (
       <span className="font-display font-bold text-brand" title="Este filtro">
-        {f.code}
+        <Code code={f.code} />
       </span>
     );
   return (
@@ -47,7 +62,7 @@ export function FilterCode({ f, caption }: { f: RowFilter; caption?: string }) {
         href={`/produto/${f.slug}`}
         className={`font-display font-bold no-underline hover:text-brand hover:underline ${f.outOfLine ? "text-muted line-through" : "text-ink"}`}
       >
-        {f.code}
+        <Code code={f.code} />
       </Link>
     </PhotoHover>
   );
@@ -57,7 +72,7 @@ export function FilterCode({ f, caption }: { f: RowFilter; caption?: string }) {
 export function FilterCell({ filters, col, highlight }: { filters: RowFilter[]; col: (typeof COLUMNS)[number]; highlight?: boolean }) {
   const list = cellFilters(filters, col.key);
   return (
-    <td className={`px-3 py-2 align-top text-[15px] ${highlight ? "bg-brand/[0.06]" : ""}`}>
+    <td className={`px-2.5 py-2 align-top text-[15px] ${highlight ? "bg-brand/[0.06]" : ""}`}>
       {list.length ? (
         <span className="flex flex-col gap-0.5">
           {list.map((f) => (

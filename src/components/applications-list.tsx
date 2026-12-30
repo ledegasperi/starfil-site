@@ -90,20 +90,23 @@ export function ApplicationsList({ groups, position }: { groups: AppGroup[]; pos
                 <span>
                   {g.manufacturer} <span className="font-normal text-muted">({g.rows.length})</span>
                 </span>
-                <span aria-hidden className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+                <span aria-hidden className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}>
+                  ▾
+                </span>
               </button>
             </h3>
             {open && (
               <>
                 {/* Tela larga: tabela, uma coluna por tipo de filtro */}
                 <div className="hidden overflow-x-auto border-t border-line md:block">
-                  <table className="w-full table-fixed text-left text-[15px]">
+                  {/* Larguras mínimas: com muitos tipos a tabela rola para o lado em vez de encavalar as colunas */}
+                  <table className="w-full table-fixed text-left text-[15px]" style={{ minWidth: 390 + allCols.length * 100 }}>
                     <colgroup>
-                      <col className="w-[24%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[13%]" />
+                      <col style={{ width: 160 }} />
+                      <col style={{ width: 110 }} />
+                      <col style={{ width: 120 }} />
                       {allCols.map((c) => (
-                        <col key={c.key} />
+                        <col key={c.key} style={{ width: 100 }} />
                       ))}
                     </colgroup>
                     <thead className="bg-paper text-sm text-muted">
@@ -112,7 +115,10 @@ export function ApplicationsList({ groups, position }: { groups: AppGroup[]; pos
                         <th className="px-3 py-2 font-semibold">Motor</th>
                         <th className="px-3 py-2 font-semibold">Anos</th>
                         {cols(g).map((c) => (
-                          <th key={c.key} className={`px-3 py-2 font-semibold ${c.key === mine ? "bg-brand/[0.06] text-brand" : ""}`}>
+                          <th
+                            key={c.key}
+                            className={`px-2.5 py-2 text-[13px] leading-tight font-semibold ${c.key === mine ? "bg-brand/[0.06] text-brand" : ""}`}
+                          >
                             {c.label}
                           </th>
                         ))}
