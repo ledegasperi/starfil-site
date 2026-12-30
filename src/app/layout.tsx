@@ -34,7 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5 sm:px-6">
             <Link href="/" className="flex shrink-0 items-center no-underline" aria-label="Starfil, página inicial" title="Página inicial">
               {/* Logo colorido do Leandro (30/12/2026), com o fundo quadriculado removido */}
-              <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-12 w-auto sm:h-14" />
+              <Image src={logo} alt="Starfil Filtros Automotivos" priority className="h-[57px] w-auto sm:h-[66px]" />
             </Link>
             <SiteNav types={navTypes} />
             <HeaderSearch />
@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 text-sm sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.3fr_1fr_1fr_1.2fr]">
             <div className="flex flex-col gap-4">
               <Link href="/" className="self-start" aria-label="Starfil, página inicial">
-                <Image src={logoBranco} alt="Starfil Filtros Automotivos" className="h-16 w-auto" />
+                <Image src={logoBranco} alt="Starfil Filtros Automotivos" className="h-[54px] w-auto" />
               </Link>
               <p className="max-w-xs leading-relaxed">Indústria de filtros para o setor automotivo e industrial, em Mendes (RJ) desde 1999.</p>
             </div>
