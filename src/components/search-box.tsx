@@ -141,7 +141,7 @@ export function SearchBox({ compact = false, small = false, short = false, defau
           Buscar
         </label>
         <div className="relative min-w-0 flex-1">{input}</div>
-        <button type="submit" className="h-11 rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-brand">
+        <button type="submit" className="h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark">
           Buscar
         </button>
         {list}
