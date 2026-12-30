@@ -16,9 +16,9 @@ export default async function LancamentosPage() {
       <PageHeader title="Lançamentos" trail={[{ label: "Lançamentos" }]} />
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6">
         {LAUNCH_SHEETS.length > 0 && (
-          <ul className="grid gap-8 sm:grid-cols-2">
+          <ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
             {LAUNCH_SHEETS.map((f) => (
-              <li key={f.code} className="flex flex-col gap-3">
+              <li key={f.code} className="flex flex-col gap-2">
                 <a
                   href={`/fichas/${f.code}.webp`}
                   target="_blank"
@@ -36,11 +36,12 @@ export default async function LancamentosPage() {
                     loading="lazy"
                   />
                 </a>
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col gap-1">
                   <span>
-                    <span className="font-display text-lg font-bold">{f.code}</span> <span className="text-muted">· {f.type}</span>
+                    <span className="block font-display text-lg font-bold leading-tight">{f.code}</span>
+                    <span className="block text-sm text-muted">{f.type}</span>
                   </span>
-                  <span className="flex gap-4 text-[15px] font-semibold">
+                  <span className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
                     <a href={`/fichas/${f.code}.webp`} target="_blank" rel="noreferrer">
                       Ampliar ficha
                     </a>
