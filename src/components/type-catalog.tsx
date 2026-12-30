@@ -14,7 +14,7 @@ export type TypeCatalogRow = {
   image: string | null;
 };
 
-const selectCls = "h-11 min-w-48 rounded-lg border border-line bg-white px-3 text-[15px] text-ink";
+const selectCls = "h-11 min-w-48 rounded-lg border border-line bg-white px-3 text-[15px] font-normal text-ink";
 
 /** Conta as opções de um campo nas linhas dadas, em ordem alfabética. */
 function countBy(rows: TypeCatalogRow[], pick: (r: TypeCatalogRow) => string[]) {
@@ -41,7 +41,7 @@ export function TypeCatalog({ rows }: { rows: TypeCatalogRow[] }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm text-muted">
+        <label className="flex flex-col gap-1.5 text-[15px] font-bold text-ink">
           Linha
           <select className={selectCls} value={line} onChange={(e) => setLine(e.target.value)}>
             <option value="">Todas</option>
@@ -52,7 +52,7 @@ export function TypeCatalog({ rows }: { rows: TypeCatalogRow[] }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm text-muted">
+        <label className="flex flex-col gap-1.5 text-[15px] font-bold text-ink">
           Montadora
           <select className={selectCls} value={maker} onChange={(e) => setMaker(e.target.value)}>
             <option value="">Todas</option>
