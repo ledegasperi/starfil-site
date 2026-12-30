@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { SocialIcon } from "@/components/social-icon";
+import { socialLinks } from "@/lib/contact";
 
 export type NavLink = { href: string; label: string };
 
@@ -122,6 +124,23 @@ export function SiteNav({ types }: { types: NavLink[] }) {
           </details>
           <MobileLink href="/lancamentos" label="Lançamentos" on={active("/lancamentos")} onClick={close} />
           <MobileLink href="/contato" label="Contato" on={active("/contato")} onClick={close} />
+          {socialLinks().length > 0 && (
+            <ul className="flex gap-3 border-t border-line py-3">
+              {socialLinks().map((r) => (
+                <li key={r.net}>
+                  <a
+                    href={r.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 font-semibold text-[#20294d] no-underline hover:text-brand"
+                  >
+                    <SocialIcon net={r.net} />
+                    {r.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </nav>
       )}
     </>

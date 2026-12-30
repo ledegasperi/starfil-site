@@ -5,6 +5,7 @@ import Link from "next/link";
 import logo from "../../public/logo-starfil-cor.png";
 import logoBranco from "../../public/logo-starfil-branco.png";
 import { HeaderSearch } from "@/components/header-search";
+import { HeaderSocial } from "@/components/header-social";
 import { SiteNav } from "@/components/site-nav";
 import { positionsWithProducts } from "@/lib/catalog";
 import { CONTACT, contactLines, socialLinks } from "@/lib/contact";
@@ -38,6 +39,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
             <SiteNav types={navTypes} />
             <HeaderSearch />
+            <HeaderSocial />
           </div>
         </header>
         <main className="flex-1">{children}</main>
